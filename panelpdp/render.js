@@ -463,7 +463,8 @@
   }
 
   // DIM: bedroom on the left, one full panel with dimensions on the right.
-  PDP.renderDim = function (tile, cap, tpl, dims, mode, seedText, stretch) {
+  // panelImg (optional): AI-made full-height panel; drawn at the true width:height size instead of the tiled photo.
+  PDP.renderDim = function (tile, cap, tpl, dims, mode, seedText, stretch, panelImg) {
     const c = canvas(OUT, OUT), cx = ctx2d(c);
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, OUT, OUT);
     const room = PDP.renderWall(tile, tpl, dims.width, mode, seedText, stretch);
@@ -479,11 +480,15 @@
     const x0 = Math.round(midX - pw / 2), x1 = x0 + pw;
     const top = Math.round((areaT + areaB) / 2 - ph / 2), bottom = top + ph;
     let capH = 0;
-    if (cap) capH = Math.min(Math.round(cap.height * pw / cap.width), Math.round(ph * 0.25));
-    const body = PDP.column(tile, pw, Math.max(1, ph - capH), mode, stretch);
     cx.imageSmoothingQuality = 'high';
-    if (cap) cx.drawImage(cap, x0, top, pw, capH);
-    cx.drawImage(body, x0, top + capH);
+    if (panelImg) {
+      cx.drawImage(panelImg, x0, top, pw, ph);
+    } else {
+      if (cap) capH = Math.min(Math.round(cap.height * pw / cap.width), Math.round(ph * 0.25));
+      const body = PDP.column(tile, pw, Math.max(1, ph - capH), mode, stretch);
+      if (cap) cx.drawImage(cap, x0, top, pw, capH);
+      cx.drawImage(body, x0, top + capH);
+    }
     // subtle edge so a light panel still reads on white
     cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + capH + 0.75, pw - 1.5, ph - capH - 1.5);
     // dimension lines
@@ -575,18 +580,36 @@
     return { colourDiff: Math.round(colourDiff), ridgeMatch: Math.round(best * 100) / 100, codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
   };
 
-  // Sample on white (PR): same outline and same colour.
+  // Sample on white (PR). The AI re-frames the product, so compare its proportions (width:height of the
+  // non-white area, shape = 1 when identical) and its average colour, not the exact outline.
   PDP.compareSample = function (codeC, aiC) {
-    const w = 512, h = 512, A = readPx(codeC, w, h), B = readPx(aiC, w, h);
-    let inter = 0, uni = 0, sa = [0, 0, 0], sb = [0, 0, 0], N = 0;
-    for (let i = 0; i < A.length; i += 4) {
-      const fa = A[i] + A[i + 1] + A[i + 2] < 720, fb = B[i] + B[i + 1] + B[i + 2] < 720;
-      if (fa && fb) inter++; if (fa || fb) uni++;
-      if (fa && fb) { for (let k = 0; k < 3; k++) { sa[k] += A[i + k]; sb[k] += B[i + k]; } N++; }
+    const w = 512, h = 512;
+    const stats = (src) => {
+      const d = readPx(src, w, h); let x0 = w, x1 = -1, y0 = h, y1 = -1, s = [0, 0, 0], n = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4; if (d[i] + d[i + 1] + d[i + 2] >= 720) continue;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++;
+      }
+      return n ? { ratio: (x1 - x0 + 1) / (y1 - y0 + 1), col: s.map((v) => v / n) } : null;
+    };
+    const A = stats(codeC), B = stats(aiC);
+    if (!A || !B) return null;
+    const shape = Math.round(Math.min(A.ratio, B.ratio) / Math.max(A.ratio, B.ratio) * 100) / 100;
+    return { shape, colourDiff: Math.round(Math.hypot(A.col[0] - B.col[0], A.col[1] - B.col[1], A.col[2] - B.col[2])), codeColour: A.col.map(Math.round), aiColour: B.col.map(Math.round) };
+  };
+
+  // Cut the product out of an AI image on a white background (bounding box of non-white pixels).
+  PDP.cropToProduct = function (src) {
+    const w = src.width, h = src.height, d = ctx2d(src).getImageData(0, 0, w, h).data;
+    let x0 = w, x1 = -1, y0 = h, y1 = -1;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      const i = (y * w + x) * 4; if (d[i] + d[i + 1] + d[i + 2] >= 732) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
-    if (!N) return null;
-    sa = sa.map((v) => v / N); sb = sb.map((v) => v / N);
-    return { outline: Math.round(inter / uni * 100) / 100, colourDiff: Math.round(Math.hypot(sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2])), codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
+    if (x1 < 0) return src;
+    const c = canvas(x1 - x0 + 2, y1 - y0 + 2); ctx2d(c).drawImage(src, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+    return c;
   };
 
   window.PDP = PDP;
