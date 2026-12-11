@@ -1,5 +1,7 @@
 /* PanelPDP — page logic.
- * v0.3 (2026-12-11): AI chain like rajusd's offline flow: PR → full panel → DIM → LIFESTYLE (HERO alongside).
+ * v0.3 (2026-12-11): sections-per-panel field; prompt numbers filled in; AI panel face = texture for drawing + rooms;
+ *   ridge check compares spacing; LIFESTYLE always uses the AI DIM when there is one.
+ *   AI chain like rajusd's offline flow: PR → full panel → DIM → LIFESTYLE (HERO alongside).
  *   PR AI job = rajusd's prompt + vendor photo; PR check compares proportions + colour.
  *   room AI jobs get 3 images (room, layout, sample) and re-render the whole picture.
  *   HERO AI job = rajusd's prompt + the uploaded vendor photo only (no code layout).
@@ -99,6 +101,7 @@
     try {
       const img = await loadImage(url);
       state.img = img;
+      $('f-sections').dataset.user = ''; $('f-sections').value = '';
       state.refFile = file; // the vendor photo exactly as uploaded (HERO's only AI reference)
       $('drop-text').textContent = file.name;
       // Guess the SKU from the file name if the field is empty
@@ -181,8 +184,13 @@
     if (o.cutout) PDP.cutout(sample, bgAfter, o.tolerance);
     state.sample = sample;
     clearOutputs();
-    drawGuides(); updateFaceInfo(); refreshButtons();
+    drawGuides(); updateFaceInfo(); autoSections(); refreshButtons();
   }
+  function autoSections() {
+    const f = $('f-sections'); if (!state.sample || f.dataset.user === '1') return;
+    try { f.value = PDP.countSections(PDP.makeTile(state.sample, state.guides).tile); } catch (_) { /* leave empty */ }
+  }
+  $('f-sections').addEventListener('input', () => { $('f-sections').dataset.user = $('f-sections').value ? '1' : ''; });
   const processSampleSoon = debounce(processSample, 160);
   [['o-wbs', 'v-wbs'], ['o-bri', 'v-bri'], ['o-con', 'v-con'], ['o-sat', 'v-sat'], ['o-shp', 'v-shp'], ['o-tol', 'v-tol']].forEach(([i, v]) => {
     $(i).addEventListener('input', () => { $(v).textContent = $(i).value; processSampleSoon(); });
@@ -233,7 +241,7 @@
     if (gDrag === 't') g.t = Math.min(fy, g.b - 0.05); if (gDrag === 'b') g.b = Math.max(fy, g.t + 0.05);
     drawGuides(); updateFaceInfo();
   });
-  const endG = () => { if (gDrag) { gDrag = null; clearOutputs(); } };
+  const endG = () => { if (gDrag) { gDrag = null; clearOutputs(); autoSections(); } };
   cvG.addEventListener('pointerup', endG); cvG.addEventListener('pointercancel', endG);
 
   function updateFaceInfo() {
@@ -258,7 +266,7 @@
           <span class="pp-seg"><button type="button" data-use="ai">AI</button><button type="button" data-use="code">Code</button></span>
           <select class="pp-mini" title="Model for Regenerate"></select>
           <button type="button" class="pp-btn pp-btn-sm" data-regen>Regenerate</button>
-          ${key === 'DIM' ? '<button type="button" class="pp-btn pp-btn-sm" data-panel title="Make the full-height panel again, then DIM">Redo panel</button>' : ''}
+          ${key === 'DIM' ? '<button type="button" class="pp-btn pp-btn-sm" data-panel title="Make the panel face again (used for the drawing and both rooms), then DIM">Redo panel</button>' : ''}
         </div>
         <div class="pp-checks"></div><div class="pp-ai-status"></div>`;
       f.querySelectorAll('[data-use]').forEach((btn) => btn.addEventListener('click', () => { const o = state.outputs[key]; if (!o || (btn.dataset.use === 'ai' && !o.ai)) return; o.use = btn.dataset.use; renderCard(key); }));
@@ -372,28 +380,45 @@
     return toBlob(c);
   }
 
+  // Numbers for the prompts ({{NAME}} placeholders). Wall widths come from the fixed room templates.
+  function promptVars() {
+    const d = dims(), S = Math.max(1, parseInt($('f-sections').value, 10) || 3);
+    const g = state.guides, sw = state.sample ? (g.r - g.l) * state.sample.width : 1, sh = state.sample ? (g.b - g.t) * state.sample.height : 1;
+    const sampleH = Math.max(1, Math.round(sh / sw * d.width));
+    const wallW = Math.round(TEMPLATES.bedroom.width / TEMPLATES.bedroom.pxPerMm);
+    const livW = Math.max(...TEMPLATES.living.plane.mm.map((q) => q[0]));
+    const across = wallW / d.width, full = Math.floor(across);
+    return {
+      WIDTH: d.width, HEIGHT: d.height, DEPTH: d.depth, SECTIONS: S,
+      WALL_W: wallW, SAMPLE_W: d.width, SAMPLE_H: sampleH,
+      PANELS_ACROSS: (Math.round(across * 100) / 100), FULL_PANELS: full, CUT: (Math.round((across - full) * 100) / 100),
+      TOTAL_SECTIONS: full * S, VERTICAL_REPEATS: (Math.round(d.height / sampleH * 100) / 100),
+      LIVING_WALL_W: livW, LIVING_PANELS: Math.round(livW / d.width), LIVING_SECTIONS: Math.round(livW / d.width * S),
+    };
+  }
   const chosen = (key) => { const o = state.outputs[key]; return o.use === 'ai' && o.ai ? o.ai : o.code; };
 
-  // Full-height panel (rajusd's step 2): AI turns the PR image into one upright panel; the tool cuts it out
-  // and draws it in DIM at the sheet's true width:height, with code-drawn arrows and numbers.
+  // Panel face (rajusd's step 2, adapted): Answerly only returns square images, so the AI makes a square,
+  // edge-to-edge, seamless section of the panel face. It then becomes the texture for the DIM drawing (repeated
+  // to the sheet's height at the true width:height) and for both room layouts.
   async function runPanel(modelOverride) {
-    const dim = state.outputs.DIM; if (!dim || !aiReady() || !state.render) return;
+    const dim = state.outputs.DIM, life = state.outputs.LIFESTYLE; if (!dim || !aiReady() || !state.render) return;
     const model = pickModel('PANEL', modelOverride);
-    dim.status = `Full panel (${model}) starting…`; renderCard('DIM');
+    dim.status = `Panel face (${model}) starting…`; renderCard('DIM');
     try {
       const blob = await PanelAI.runJob({
-        prompt: PanelAI.getPrompt('PANEL', dims()), model, size: $('o-size').value, title: `PanelPDP — ${dims().sku} — FULL PANEL`,
+        prompt: PanelAI.getPrompt('PANEL', promptVars()), model, size: $('o-size').value, title: `PanelPDP — ${dims().sku} — PANEL FACE`,
         images: [{ blob: chosen('PR').blob, name: 'pr.jpg', label: 'Primary Product Reference' }],
-      }, (p) => { dim.status = `Full panel (${model}): ${p}`; renderCard('DIM'); });
+      }, (p) => { dim.status = `Panel face (${model}): ${p}`; renderCard('DIM'); });
       if (state.outputs.DIM !== dim) return;
-      const cut = PDP.cropToProduct(await blobToCanvas(blob));
-      const pb = await toBlob(cut, 0.95);
-      state.aiPanel = { canvas: cut, blob: pb };
-      const { tile, cap, d, o, seed } = state.render;
+      const face = PDP.cropToProduct(await blobToCanvas(blob));
+      state.aiPanel = { canvas: face, blob: await toBlob(face, 0.95) };
+      const { d, o, seed } = state.render;
       URL.revokeObjectURL(dim.code.url);
-      dim.code = await version(PDP.renderDim(tile, cap, TEMPLATES.bedroom, d, o.mode, seed, o.stretch, cut));
-      dim.status = `Full panel ready (${model})`;
-    } catch (err) { dim.status = `Full panel failed: ${err.message} — the tiled photo is used`; }
+      dim.code = await version(PDP.renderDim(face, null, TEMPLATES.bedroom, d, 'blend', seed, 1));
+      if (life) { URL.revokeObjectURL(life.code.url); life.code = await version(PDP.renderLifestyle(face, TEMPLATES.living, d, 'blend', seed, 1)); renderCard('LIFESTYLE'); }
+      dim.status = `Panel face ready (${model}) — used for the drawing and both rooms`;
+    } catch (err) { dim.status = `Panel face failed: ${err.message} — the photo texture is used`; }
     renderCard('DIM');
   }
 
@@ -406,19 +431,19 @@
     if (key === 'PR' || key === 'HERO') images = [photo];
     else if (key === 'DIM') {
       if (!state.aiPanel) await runPanel();
-      images = [{ blob: chosen('PR').blob, name: 'pr.jpg', label: 'PRIMARY WALL PANEL PRODUCT' },
-        { blob: await roomReference(key, o), name: 'bedroom-template.jpg', label: 'APPROVED ROOM TEMPLATE' }];
-      if (state.aiPanel) images.push({ blob: state.aiPanel.blob, name: 'full-panel.jpg', label: 'FULL-HEIGHT PANEL' });
-      images.push({ blob: o.code.blob, name: 'dim-layout.jpg', label: 'TRUE-SIZE PANEL LAYOUT' });
+      images = [{ blob: chosen('PR').blob, name: 'pr.jpg', label: 'REFERENCE 1 = PRODUCT DESIGN (the wall panel)' },
+        { blob: await roomReference(key, o), name: 'bedroom-template.jpg', label: 'REFERENCE 2 = ROOM + LAYOUT TEMPLATE' },
+        photo && { ...photo, label: 'REFERENCE 3 = MATERIALS + TEXTURE SAMPLE (the real panel sample)' }];
     } else {
+      const dimO = state.outputs.DIM, dimV = dimO.ai || dimO.code; // the AI DIM whenever it exists
       images = [{ blob: await roomReference(key, o), name: 'living-template.jpg', label: 'Image 1 – LOCKED ROOM SCENE' },
-        { blob: chosen('DIM').blob, name: 'dim.jpg', label: 'Image 2 – LOCKED PRODUCT REFERENCE (panel installed behind the bed)' },
+        { blob: dimV.blob, name: 'dim.jpg', label: 'Image 2 – LOCKED PRODUCT REFERENCE (panel installed behind the bed)' },
         { blob: o.code.blob, name: 'lifestyle-layout.jpg', label: 'Image 3 – TRUE-SIZE LAYOUT' }];
     }
     o.busy = true; o.abort = new AbortController(); o.status = `AI (${model}) starting…`; renderCard(key);
     try {
       const blob = await PanelAI.runJob({
-        prompt: PanelAI.getPrompt(key, dims()), images, model, size: $('o-size').value,
+        prompt: PanelAI.getPrompt(key, promptVars()), images, model, size: $('o-size').value,
         quality: ai.quality[model] ? $('o-quality').value : '', title: `PanelPDP — ${dims().sku} — ${key}`,
       }, (p) => { o.status = `AI (${model}): ${p}`; renderCard(key); }, o.abort.signal);
       if (state.outputs[key] !== o) return; // outputs were cleared meanwhile
@@ -432,7 +457,7 @@
       if (key === 'DIM' || key === 'LIFESTYLE') {
         const r = PDP.compareWall(o.code.canvas, c, key === 'DIM' ? TEMPLATES.bedroom : TEMPLATES.living);
         if (r) {
-          check.push([r.ridgeMatch >= 0.45, r.ridgeMatch >= 0.45 ? `Ridges match (${r.ridgeMatch})` : `Ridges changed? (${r.ridgeMatch})`, true]);
+          check.push([r.ridgeMatch >= 0.85, r.ridgeMatch >= 0.85 ? `Ridge spacing ok (${r.ridgeMatch})` : `Ridge spacing differs (${r.aiPeriod} vs ${r.codePeriod} px)`, true]);
           check.push([r.colourDiff <= 30, r.colourDiff <= 30 ? `Colour ok (Δ${r.colourDiff})` : `Colour differs (Δ${r.colourDiff}) — compare`]);
         }
       } else if (key === 'PR') {
@@ -526,7 +551,7 @@
     promptKey = k; $('prompt-text').value = PanelAI.getPrompt(k);
     document.querySelectorAll('#prompt-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
   }
-  $('prompt-tabs').innerHTML = ['HERO', 'PR', 'PANEL', 'DIM', 'LIFESTYLE'].map((k) => `<button type="button" data-k="${k}">${k === 'PANEL' ? 'FULL PANEL' : k}</button>`).join('');
+  $('prompt-tabs').innerHTML = ['HERO', 'PR', 'PANEL', 'DIM', 'LIFESTYLE'].map((k) => `<button type="button" data-k="${k}">${k === 'PANEL' ? 'PANEL FACE' : k}</button>`).join('');
   document.querySelectorAll('#prompt-tabs button').forEach((b) => b.addEventListener('click', () => { PanelAI.setPrompt(promptKey, $('prompt-text').value); showPrompt(b.dataset.k); }));
   $('btn-prompts').addEventListener('click', () => { showPrompt(promptKey); openModal('modal-prompts'); });
   $('btn-prompt-save').addEventListener('click', () => { PanelAI.setPrompt(promptKey, $('prompt-text').value); $('modal-prompts').hidden = true; });

@@ -541,7 +541,7 @@
   /* ---------- Checks: does the AI result still match the code version? ---------- */
   const readPx = (src, w, h) => { const c = canvas(w, h); ctx2d(c).drawImage(src, 0, 0, w, h); return ctx2d(c).getImageData(0, 0, w, h).data; };
 
-  // Wall: same colour and same ridge positions (column brightness pattern) inside the wall mask.
+  // Wall: same colour and same ridge SPACING (column brightness repeat) inside the wall mask.
   PDP.compareWall = function (codeC, aiC, tpl) {
     const W = tpl.width, H = tpl.height, S = 0.5; // work at half size
     const w = Math.round(W * S), h = Math.round(H * S);
@@ -571,13 +571,18 @@
       return out;
     };
     const pa = prof(colA), pb = prof(colB);
-    let best = -1;
-    for (let sh = -3; sh <= 3; sh++) {
-      let sxy = 0, sxx = 0, syy = 0;
-      for (let i = 0; i < w; i++) { const a = pa[i], b = pb[i + sh]; if (!(a === a) || !(b === b) || b === undefined) continue; sxy += a * b; sxx += a * a; syy += b * b; }
-      if (sxx > 0 && syy > 0) best = Math.max(best, sxy / Math.sqrt(sxx * syy));
-    }
-    return { colourDiff: Math.round(colourDiff), ridgeMatch: Math.round(best * 100) / 100, codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
+    // Compare the ridge SPACING (strongest repeat distance), not exact positions: AI never matches positions.
+    const period = (pr) => {
+      const v = Array.from(pr, (x) => (x === x ? x : 0));
+      let best = 0, bestLag = 0; const maxLag = Math.min(Math.round(w / 3), 400);
+      const ac = (lag) => { let s2 = 0, n2 = 0; for (let i = 0; i + lag < w; i++) { s2 += v[i] * v[i + lag]; n2++; } return n2 ? s2 / n2 : 0; };
+      const a0 = ac(0) || 1;
+      for (let lag = 3; lag < maxLag; lag++) { const c = ac(lag) / a0; if (c > best && c > ac(lag - 1) / a0 && c >= ac(lag + 1) / a0) { best = c; bestLag = lag; } }
+      return bestLag;
+    };
+    const pA = period(pa), pB = period(pb);
+    const best = pA && pB ? Math.min(pA, pB) / Math.max(pA, pB) : 0; // 1 = same spacing
+    return { colourDiff: Math.round(colourDiff), ridgeMatch: Math.round(best * 100) / 100, codePeriod: pA, aiPeriod: pB, codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
   };
 
   // Sample on white (PR). The AI re-frames the product, so compare its proportions (width:height of the
@@ -610,6 +615,25 @@
     if (x1 < 0) return src;
     const c = canvas(x1 - x0 + 2, y1 - y0 + 2); ctx2d(c).drawImage(src, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
     return c;
+  };
+
+  // Guess how many raised sections one panel has: find how often the brightness pattern repeats across the
+  // texture area (smoothed so grain does not count), then sections = width / repeat distance.
+  PDP.countSections = function (tile) {
+    const w = 600, h = Math.max(8, Math.round(tile.height * w / tile.width));
+    const d = readPx(tile, w, h), col = new Float64Array(w);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; col[x] += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; }
+    const box = (arr, r) => Float64Array.from(arr, (_, x) => { let s2 = 0, n = 0; for (let k = -r; k <= r; k++) { const v = arr[x + k]; if (v !== undefined) { s2 += v; n++; } } return s2 / n; });
+    const sm = box(col, 4), trend = box(sm, 60);
+    const v = Float64Array.from(sm, (x, i) => x - trend[i]);
+    const lo = Math.round(w * 0.04), hi = w - lo;          // skip the outer lips
+    const ac = (lag) => { let s2 = 0, a2 = 0, b2 = 0; for (let i = lo; i + lag < hi; i++) { s2 += v[i] * v[i + lag]; a2 += v[i] * v[i]; b2 += v[i + lag] * v[i + lag]; } return s2 / Math.sqrt(a2 * b2 || 1); };
+    let best = -1, bestLag = 0;
+    for (let lag = Math.round(w / 16); lag <= Math.round(w / 1.6); lag++) {
+      const c = ac(lag); if (c > best + 0.02 || (c > best && lag < bestLag)) { best = c; bestLag = lag; }
+    }
+    if (!bestLag || best < 0.15) return 1;
+    return Math.max(1, Math.min(30, Math.round(w / bestLag)));
   };
 
   window.PDP = PDP;

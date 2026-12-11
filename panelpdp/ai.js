@@ -1,6 +1,7 @@
 /* PanelPDP — Answerly (AI) step. Talks only to the local PanelPDP helper on port 5186,
  * which keeps the Answerly token. Exposes window.PanelAI.
- * v0.3 (2026-12-11): rajusd's chain — PR → full panel → DIM → LIFESTYLE, using his prompts.
+ * v0.3 (2026-12-11): DIM = rajusd's 'Final 4' prompt with counts; PANEL = square seamless face section.
+ *   rajusd's chain — PR → full panel → DIM → LIFESTYLE, using his prompts.
  *   PR uses rajusd's white-background prompt + vendor photo only.
  *   rooms re-rendered whole from room + layout + sample (no pasted seams kept).
  *   HERO uses rajusd's prompt + only the vendor photo; GPT Image 2.5 Sunburst recommended.
@@ -127,9 +128,9 @@ Only convert the uploaded reference into a clean, professional, photorealistic w
     // HERO: rajusd's prompt that works well in Answerly (2026-12-11), sent with ONE image = the vendor photo.
     HERO: `# UNIVERSAL GPT SUNBURST PROMPT – PREMIUM WALL PANEL E-COMMERCE HERO IMAGE\n\n### STANDARD OUTPUT: 2048 × 2048 PX | SQUARE 1:1\n\n## 1. PRIMARY REFERENCE – STRICT PRODUCT DESIGN LOCK\n\nUse the uploaded Primary Reference Image as the **ONLY source of truth for the wall panel product design.**\n\nCarefully analyze the entire product before generating the image.\n\nPreserve the exact original:\n\n- Product geometry and construction\n- Overall width, height and thickness proportions\n- Raised profiles, flutes, ribs and recessed grooves\n- Number and arrangement of all design sections\n- Groove widths, spacing and depth\n- Outer edges, side profiles and end details\n- Original material, colour and finish\n- Surface texture, grain, patterns and natural variations\n- Metallic, stone, wood, laminate or other finishes, if present\n\n**CRITICAL: The uploaded product must remain IDENTICAL to the reference.**\n\nDo not redesign, simplify, reinterpret, modernize or modify the original product.\n\nDo not add new design elements or remove existing details.\n\nDo not replace the original material with a different material.\n\n## 2. PRODUCT ACCURACY – ABSOLUTE PRIORITY\n\nRecreate the exact uploaded wall panel as a premium three-dimensional product.\n\nIdentify the actual construction from the reference image and preserve it accurately.\n\nRequirements:\n\n1. Maintain the original number of raised and recessed sections.\n2. Preserve the exact profile arrangement and relative proportions.\n3. Maintain the original surface pattern and texture scale.\n4. Preserve the original colour variations and material character.\n5. Retain every visible decorative detail, metallic element and structural division.\n6. Maintain realistic product thickness and edge construction wherever visible.\n7. Preserve the original depth difference between raised and recessed sections.\n8. Maintain clean, straight and accurately formed product boundaries.\n\n**Never assume all wall panels have the same profile or construction.**\n\nEvery newly uploaded reference must be analyzed independently.\n\n## 3. MATERIAL AND TEXTURE – EXACT REFERENCE MATCH\n\nThe original uploaded reference image determines the material and finish.\n\nPreserve the actual material visible in the reference, including:\n\n- Original base colour\n- Surface texture and grain\n- Natural patterns and colour variations\n- Matte, satin or glossy finish\n- Metallic or reflective details\n- Stone, marble, wood or other surface characteristics\n- Original pattern density and scale\n\nDo not invent additional gold flecks, metallic lines, wood grains, marble veins or decorative patterns.\n\nDo not change the original material colour.\n\nDo not exaggerate texture, glossiness, reflections or surface imperfections.\n\n**The generated product must look like the same physical product photographed professionally, not a newly designed product inspired by it.**\n\n## 4. HERO PRODUCT PRESENTATION – PREMIUM E-COMMERCE\n\nCreate a premium e-commerce hero product photograph featuring the exact uploaded wall panel.\n\nPosition the product on a clean, warm-neutral studio background.\n\nBackground requirements:\n- Soft beige / greige background\n- Subtle natural studio gradient\n- Minimal and premium appearance\n- Clean, uncluttered composition\n- No visible horizon or distracting elements\n\nProduct placement:\n\n- Place the product near the centre of the composition.\n- Position it at a subtle diagonal angle for an attractive three-dimensional presentation.\n- Use a slightly elevated camera angle to show the actual surface profile and product depth.\n- Keep the complete product visible.\n- Preserve its original proportions.\n- Ensure the important profile details remain clearly visible.\n- Allow sufficient negative space around the product.\n\nThe product should occupy approximately 60–70% of the image area.\n\nDo not crop the product or hide important design details.\n\n## 5. CAMERA AND REALISTIC 3D PRESENTATION\n\nUse a premium architectural product-photography setup.\n\nCamera:\n- Slightly elevated three-quarter view\n- Natural perspective\n- Professional product-photography lens appearance\n- Sharp focus across the important product surfaces\n- Realistic depth and proportions\n\nThe product must look like a physically manufactured wall panel placed in a professional photography studio.\n\nShow realistic thickness and depth only where supported by the reference.\n\nDo not convert the product into a flat graphic or artificial 2D illustration.\n\nDo not alter the original profile to create a more attractive camera angle.\n\n## 6. LIGHTING AND SHADOWS\n\nUse premium soft studio lighting.\n\nLighting requirements:\n\n- Large soft key light from the top-left\n- Gentle fill light for balanced surface visibility\n- Natural shadows inside recessed grooves\n- Realistic highlights on raised profiles\n- Subtle reflections on existing metallic surfaces\n- Soft contact shadow beneath the product\n- Natural shading that reveals the original three-dimensional geometry\n\nAvoid:\n- Harsh lighting\n- Overexposed surfaces\n- Excessive reflections\n- Artificial glow\n- Heavy black shadows\n- Unwanted warm or cool colour casts\n- Incorrect material reflections\n\nMaintain accurate original product colours under neutral professional lighting.\n\n## 7. COMPOSITION AND OUTPUT FORMAT\n\n**FINAL IMAGE SPECIFICATIONS**\n\n- Resolution: 2048 × 2048 pixels\n- Aspect ratio: 1:1 square\n- Style: Premium photorealistic 3D product photography\n- Background: Warm-neutral beige / greige studio\n- Product placement: Centred, slightly diagonal\n- Quality: Ultra-detailed, high-resolution finish\n\nThe final image must be suitable for a premium furniture and architectural products e-commerce catalogue.\n\nIf the image-generation tool cannot produce the exact resolution directly, resize the final image to 2048 × 2048 pixels using high-quality Lanczos resampling without cropping the product.\n\n## 8. STRICT EXCLUSIONS – DO NOT ADD\n\nDo not include:\n\n- Product redesign or modifications\n- Additional grooves or raised profiles\n- Missing or duplicated product sections\n- Different materials or colours\n- Invented decorative details\n- Multiple product copies\n- Room installations or interior scenes\n- Furniture or accessories\n- People or hands\n- Text or typography\n- Product dimensions or measurement arrows\n- Logos or watermarks\n- Borders or graphic overlays\n- Unrequested props\n\n## 9. FINAL MASTER INSTRUCTION\n\nUsing the uploaded Primary Reference Image, create ONE premium, photorealistic e-commerce HERO IMAGE of the EXACT SAME wall panel.\n\nThe original uploaded image is the master product reference.\n\n**DO NOT REDESIGN THE PRODUCT. DO NOT MODIFY ITS GEOMETRY. DO NOT CHANGE ITS MATERIAL OR FINISH.**\n\nOnly improve the product presentation through professional studio lighting, realistic three-dimensional rendering, a premium warm-neutral background and an attractive camera angle.\n\nMaintain complete product visibility and accurately reproduce every original design feature.\n\nThe final result must look like a professional high-end catalogue photograph of the exact physical wall panel shown in the uploaded reference.\n\n### CONSISTENCY RULE FOR ALL PRODUCTS\n\nApply this same photography style, composition, lighting quality, camera approach and output resolution to every newly uploaded wall panel reference.\n\nOnly the product itself should change according to the new reference image.\n\n**ONE REFERENCE IMAGE = ONE EXACT PRODUCT = ONE PREMIUM E-COMMERCE HERO IMAGE.**`,
 
-    // Full-height panel (rajusd's prompt; fixed sizes replaced by {{WIDTH}}/{{HEIGHT}}/{{RATIO}} from the sheet). Input: the PR image.
-    PANEL: `# UNIVERSAL GPT SUNBURST PROMPT – REALISTIC VERTICAL WALL LOUVER PANEL GENERATION
-### OUTPUT: SQUARE CANVAS | ONE PANEL, WIDTH : HEIGHT = {{WIDTH}} : {{HEIGHT}}
+    // Panel face (based on rajusd's full-panel prompt): AI renders a square, edge-to-edge, seamless section of the
+    // panel face; PanelPDP repeats it to the sheet's height (Answerly only returns square images). Input: PR.
+    PANEL: `# UNIVERSAL GPT SUNBURST PROMPT – STRAIGHT-ON PANEL FACE (SEAMLESS VERTICAL SECTION)
 
 ## 1. PRIMARY REFERENCE – PRODUCT DESIGN LOCK
 
@@ -146,234 +147,128 @@ Carefully analyze and preserve:
 - Edge details and structural divisions
 - All visible design characteristics
 
-Preserve the original product's identity and material character.
-
 Do not introduce unrelated materials, colours or decorative details.
 
-## 2. REQUIRED TRANSFORMATION – HORIZONTAL PRODUCT INTO VERTICAL LOUVER PANEL
+## 2. REQUIRED VIEW – PANEL FACE FILLING THE WHOLE CANVAS
 
-Transform the uploaded horizontal product reference into one tall, narrow, vertically oriented architectural wall louver panel.
+Render the FRONT FACE of ONE wall panel, straight-on (orthographic, no perspective), filling the entire square canvas:
 
-**IMPORTANT: The final result must look like a real manufactured vertical wall panel, matching the successful vertical product presentation.**
+1. The panel's LEFT edge lies exactly on the left image edge and its RIGHT edge exactly on the right image edge. The full panel width ({{WIDTH}} mm) spans the full image width.
+2. All {{SECTIONS}} raised sections and every groove across the panel width are visible, in the same order, widths and spacing as the reference.
+3. The panel is vertical and continues beyond the top and bottom of the image: show a section exactly as tall as the panel is wide ({{WIDTH}} mm × {{WIDTH}} mm). No top or bottom end is visible.
+4. Raised profiles and grooves run perfectly straight and vertical from the top edge to the bottom edge of the image.
+5. The section must be SEAMLESS vertically: the top edge and the bottom edge must match so the image can be repeated end-to-end without a visible join.
+6. Realistic 3D depth: soft shadows inside the grooves, highlights on ridge edges, soft neutral studio light from the top-left.
 
-Requirements:
+Do not show any background, wall, floor or white margin around the panel.
+Do not rotate the photograph, do not stretch it, do not make a flat 2D graphic.
 
-1. Convert the original horizontal product design into a full-height vertical panel.
-2. Arrange the original raised louver sections vertically.
-3. Extend the original raised profiles continuously from the top to the bottom of the panel.
-4. Preserve the original number of raised sections and recessed grooves wherever the design allows.
-5. Maintain the original spacing, widths, depths and relative proportions of the louver sections.
-6. Preserve the original material, colour, surface finish and texture.
-7. Create realistic 3D depth between raised and recessed areas.
-8. Maintain clean, straight outer boundaries and consistent panel width.
+## 3. MATERIAL AND FINISH ACCURACY
 
-Do not simply rotate the uploaded photograph by 90 degrees.
+Maintain the exact material character visible in the Primary Reference Image: original colour, surface texture, grain and pattern, matte/satin/glossy appearance, natural reflections, realistic edge highlights.
+Do not change the material type or finish. Do not introduce wood grain, marble patterns, metallic accents or other finishes unless they already exist in the Primary Reference Image. Grain and patterns keep their real scale and run lengthwise as on the real product.
 
-Do not stretch the source photograph vertically.
+## 4. DO NOT INCLUDE
 
-Do not flatten the product into a 2D graphic.
-
-Reconstruct the appearance of a real manufactured vertical panel using the Primary Reference Image as the master design reference.
-
-## 3. CONTINUOUS VERTICAL STRUCTURE – NO HORIZONTAL JOINTS
-
-**CRITICAL REQUIREMENT: THE PRODUCT MUST LOOK LIKE ONE COMPLETE, CONTINUOUS VERTICAL WALL LOUVER PANEL.**
-
-- Raised louver profiles must extend continuously from top to bottom.
-- Recessed grooves must remain continuous and vertically aligned.
-- Maintain consistent louver widths and spacing throughout the height.
-- Preserve realistic transitions between raised and recessed profiles.
-- Ensure uninterrupted material continuity.
-- Maintain consistent surface colour and texture.
-- Avoid visible horizontal seams or joints.
-- Do not create stacked or repeated horizontal product sections.
-- Do not introduce unnecessary horizontal divisions.
-- Do not create random or artificial design patterns.
-
-The final panel must look like a professionally manufactured architectural product suitable for real-world wall installation.
-
-## 4. MATERIAL AND FINISH ACCURACY
-
-Maintain the exact material character visible in the Primary Reference Image.
-
-Preserve:
-
-- Original material colour
-- Original surface texture
-- Original grain and pattern
-- Matte, satin or glossy appearance
-- Natural surface reflections
-- Realistic edge highlights
-- Original material depth and character
-
-Do not change the material type or finish.
-
-Do not introduce wood grain, marble patterns, metallic accents or other decorative finishes unless they already exist in the Primary Reference Image.
-
-## 5. PRODUCT GEOMETRY AND VERTICAL PRESENTATION
-
-The final product must have:
-
-- One single vertical wall panel
-- Front-facing, straight-on camera view
-- Multiple continuous raised vertical louver profiles as present in the reference
-- Consistent recessed groove spacing
-- Uniform overall panel width
-- Full-height visibility
-- Realistic 3D depth
-- Clean outer edges
-- Correct product proportions
-
-Keep the complete product centered in the image.
-
-Do not show multiple panels, additional product copies or perspective views.
-
-## 6. EXACT PRODUCT PROPORTIONS
-
-**PHYSICAL PRODUCT DIMENSIONS**
-
-- WIDTH: {{WIDTH}} mm
-- HEIGHT: {{HEIGHT}} mm
-- WIDTH : HEIGHT = 1 : {{RATIO}}
-
-**DIGITAL OUTPUT**
-
-- Square canvas, pure white.
-- The single panel stands upright in the centre and fills about 94% of the canvas height.
-- The panel's width : height must be exactly 1 : {{RATIO}}, matching the physical dimensions above.
-- Do not add any other object, margin decoration or text.
-
-## 7. BACKGROUND AND PRODUCT PRESENTATION
-
-Generate one isolated premium product render.
-
-Requirements:
-
-- Pure white background.
-- Single vertical louver panel only.
-- Product centered in the composition.
-- Full product visible from top to bottom.
-- Realistic photorealistic 3D appearance.
-- Accurate material texture.
-- Natural surface depth and shading.
-- Soft neutral studio lighting.
-- Clean product edges.
-- Professional architectural product-rendering quality.
-
-**DO NOT INCLUDE:**
-
-- Bedroom or room installation
-- Furniture or accessories
-- Dimension arrows or measurement labels
-- Red markings
-- Logos or watermarks
-- Additional decorative elements
-- Multiple product variations
-- Extra panels or background objects
-
-## 8. FINAL OUTPUT – MASTER REQUIREMENTS
-
-Generate ONE isolated vertical wall louver panel using the uploaded Primary Product Reference Image.
-
-The final output must match the visual presentation of the previously approved vertical louver render.
-
-Maintain the same:
-
-- Overall vertical proportions
-- Panel width
-- Full-height presentation
-- Realistic 3D depth
-- White background
-- Centered product placement
-- Clean architectural product appearance
-
-Only the product's material, colour, groove profile and design characteristics should change according to the newly uploaded Primary Reference Image.
-
-## 9. FINAL PRIORITY ORDER
-
-**PRIORITY 1 – PRODUCT ACCURACY**
-
-Preserve the original product's design, geometry, material and surface finish.
-
-**PRIORITY 2 – VERTICAL LOUVER STRUCTURE**
-
-Create continuous full-height raised louver profiles and recessed grooves based on the original product design.
-
-**PRIORITY 3 – REALISTIC MANUFACTURING APPEARANCE**
-
-Maintain accurate structural depth, clean edges, realistic materials and professional product presentation.
-
-**PRIORITY 4 – FIXED OUTPUT FORMAT**
-
-One upright panel on a square white canvas, width : height exactly 1 : {{RATIO}}.
-
----
+Rooms, furniture, dimension arrows, labels, logos, watermarks, extra panels, perspective views, panel ends, background.
 
 ## FINAL MASTER INSTRUCTION
 
-Transform the uploaded Primary Product Reference into ONE realistic, professionally manufactured vertical wall louver panel.
+ONE straight-on, edge-to-edge, seamless vertical section of the exact panel from the Primary Reference Image, {{WIDTH}} mm wide and {{WIDTH}} mm tall, filling the whole square canvas, with all {{SECTIONS}} sections visible and realistic 3D depth.`,
 
-Preserve the original product's material identity, colours, groove profile, raised sections and surface finish.
+    // DIM: rajusd's "Dimension New Prompt Final 4"; variables filled in by PanelPDP. Inputs: PR, bedroom template, vendor photo.
+    DIM: `# WALL PANEL LIFESTYLE RENDER + DIMENSION VIEW
 
-Convert the design into continuous full-height vertical louver sections with realistic 3D depth.
+## VARIABLES (filled in by PanelPDP from the sheet and the sample)
+PANEL_W = {{WIDTH}} mm
+PANEL_H = {{HEIGHT}} mm
+PANEL_D = {{DEPTH}} mm
+SECTIONS_PER_PANEL = {{SECTIONS}}   (repeating sections across the full width of Reference 1)
 
-The finished product must look like a real architectural wall panel, not a rotated photograph, stretched image or flat 2D illustration.
+WALL_W = {{WALL_W}} mm         (width of the feature wall shown in the room render)
+SAMPLE_W = {{SAMPLE_W}} mm        (physical width of the material sample in Reference 3)
+SAMPLE_H = {{SAMPLE_H}} mm        (physical height of the material sample in Reference 3)
 
-**FINAL OUTPUT: ONE UPRIGHT PANEL, WIDTH : HEIGHT = 1 : {{RATIO}} | PURE WHITE BACKGROUND | SINGLE ISOLATED PRODUCT.**
+CALCULATED:
+PANELS_ACROSS = WALL_W ÷ PANEL_W = {{WALL_W}} ÷ {{WIDTH}} = {{PANELS_ACROSS}}
+  → FULL_PANELS = {{FULL_PANELS}} (rounded down)
+  → the remaining {{CUT}} panel is a cut panel at the far-right wall edge
+TOTAL_SECTIONS = FULL_PANELS × SECTIONS_PER_PANEL = {{FULL_PANELS}} × {{SECTIONS}} = {{TOTAL_SECTIONS}} full
+  sections, plus the partial sections of the cut panel
+VERTICAL_REPEATS = PANEL_H ÷ SAMPLE_H = {{HEIGHT}} ÷ {{SAMPLE_H}} ≈ {{VERTICAL_REPEATS}}
 
-Apply this exact presentation consistently to every new product reference. Only the uploaded Primary Product Reference Image will change. Maintain the same output resolution, aspect ratio, camera view, lighting and product presentation for all products.`,
+Use these values exactly. Never round, convert, or recalculate them.
 
-    // DIM (from rajusd's template prompt; '25% visual width' replaced by the true-size layout). Inputs: PR, bedroom template, full panel, layout.
-    DIM: `# UNIVERSAL WALL PANEL BEDROOM RENDER — PRODUCT REPLACEMENT IN THE APPROVED TEMPLATE
-### MASTER PROMPT — GEMINI 3 PRO / GPT IMAGE
+## TASK
+Create a photorealistic 1:1 architectural interior render with a product
+dimension view, using three references with strictly separate roles:
+- REFERENCE 1 = PRODUCT DESIGN (the wall panel).
+- REFERENCE 2 = ROOM + LAYOUT TEMPLATE (room, camera, framing, dimension-
+  view layout).
+- REFERENCE 3 = MATERIALS + TEXTURE SAMPLE (room finishes and panel
+  surface texture).
+Priority if they conflict: Ref 1 > Ref 2 > Ref 3.
 
-**TASK:** Generate a premium, photorealistic interior product render: the approved bedroom template with its wall panel replaced by the PRIMARY WALL PANEL PRODUCT, installed at its TRUE SIZE.
+## 1. PRODUCT (Reference 1)
+Reproduce the panel exactly as shown across its full width: every section,
+groove, rib, trim, border, edge, colour, and finish. Do not redesign,
+simplify, merge, add, or remove anything. No generic slats.
 
-## PRODUCT DIMENSIONS
-- Width: {{WIDTH}} mm · Height: {{HEIGHT}} mm · Depth: {{DEPTH}} mm
-Never change these values.
+## 2. ROOM INSTALLATION (Reference 2)
+Keep the bedroom exactly as in Reference 2: bed and headboard, cushions,
+pendant lamp, nightstand with books and carafe, wood flooring, lighting,
+camera angle, perspective, and framing. Replace only the fluted wall
+panelling behind them.
+- Cover the whole feature wall, edge to edge and floor to ceiling, with
+  no gaps. The panels run behind the headboard and nightstand down to the
+  floor.
+- The visible wall equals WALL_W. Install FULL_PANELS complete panels side
+  by side, each exactly one full Reference 1 panel, with the cut panel
+  closing the far-right edge.
+- Each panel shows exactly SECTIONS_PER_PANEL sections, so the wall shows
+  TOTAL_SECTIONS full sections in a uniform, dense, vertical rhythm.
+- Do not enlarge, widen, merge, or skip panels, and do not change the
+  count.
 
-## 1. IMAGE REFERENCE ROLES
+## 3. DIMENSION VIEW (right side, per Reference 2)
+- One front-facing, full-height panel sample on a clean white background,
+  at the same position and narrow width as in Reference 2.
+- Compress the ENTIRE width of Reference 1 into this sample so all
+  SECTIONS_PER_PANEL sections, trims, and edges remain visible. Never crop
+  to the centre or drop sections. Keep full height.
+- Do not draw a red outline around the sample.
+- Annotations in black, matching Reference 2's style:
+  - "PANEL_W mm" above the sample, with a horizontal double-headed arrow
+  - "PANEL_H mm" as vertical text beside the sample, with a vertical
+    double-headed arrow and end ticks
+  - "Depth: PANEL_D mm" below the sample
+- Show values exactly as given.
 
-### REFERENCE IMAGE 1 — PRIMARY WALL PANEL PRODUCT
-The absolute MASTER PRODUCT REFERENCE. Use it exclusively for the product design: structure and construction, number and arrangement of raised sections, grooves, flutes, ribs and divisions, metallic trims or separators, material colours and finish, surface texture, grain and patterns, edges and thickness.
+## 4. TEXTURE MAPPING (Reference 3 → panel surface)
+Apply the Reference 3 sample only to the panel's corresponding material
+surface, not to metal trims, black divisions, or borders.
+- Keep true physical scale on both axes (SAMPLE_W × SAMPLE_H); no
+  stretching, mirroring, or rotation.
+- Horizontally, SAMPLE_W maps onto PANEL_W.
+- Vertically, repeat the sample VERTICAL_REPEATS times over PANEL_H:
+  full sample at the bottom, partial repeat cut off at the top.
+- Seamless repeats with no visible tile lines or colour jumps.
+- Identical texture scale in the room view and the dimension view.
 
-### REFERENCE IMAGE 2 — APPROVED ROOM TEMPLATE
-The MASTER OUTPUT TEMPLATE: bedroom architecture, feature-wall placement, camera angle and perspective, furniture and accessories, lighting and shadows, framing and composition, and the white dimension area on the right.
+## 5. ROOM MATERIALS (Reference 3 → room)
+Match colour, grain, weave, sheen, and finish of identifiable materials in
+Reference 3 to the corresponding objects in Reference 2 (upholstery,
+bedding, nightstand, flooring, metal). If a material is not identifiable
+in Reference 3, keep Reference 2's original. No colour casts or
+exaggerated gloss.
 
-### REFERENCE IMAGE 3 — FULL-HEIGHT PANEL
-The same product shown as one complete vertical panel. It shows how the profile runs continuously from top to bottom with no horizontal joints.
+## 6. QUALITY
+Premium 4K-quality architectural photograph: realistic lighting, contact
+shadows, correct perspective, sharp detail. No flat 2D look, floating
+panels, or uneven spacing.
 
-### REFERENCE IMAGE 4 — TRUE-SIZE PANEL LAYOUT
-The bedroom with the new panels already placed at their real size. It fixes the exact width of every panel module, the position and spacing of every ridge and groove, and the complete wall coverage. Use it ONLY for size, spacing and coverage; ignore its flat look, seams or halos.
-
-## 2. STRICT PRIMARY PRODUCT LOCK — NO REDESIGN
-Reproduce the exact product of Reference Image 1: same number of sections and divisions, same metallic trims, same spacing and arrangement, same material, finish, colours and texture, same edges and detailing.
-Do not redesign or simplify the product, do not remove or add divisions, trims or grooves, do not change the colour or material, do not replace the surface with generic wooden slats, do not reinterpret it as a different fluted panel.
-
-## 3. WALL INSTALLATION — COMPLETE COVERAGE AT TRUE SIZE
-- Replace the existing wall panel of Reference Image 2 with the primary product across the entire feature wall: left edge to right edge, floor to the top of the image, no gaps or uncovered areas, continuous vertical installation.
-- Module width, ridge and groove positions and spacing EXACTLY as in Reference Image 4. Do not enlarge or narrow the modules; do not invent a different rhythm.
-- Real 3D panels: depth between raised and recessed sections, natural shadows inside the grooves, highlights on ridge edges, lit by the room's pendant lamp and ambient light. It must look physically installed, not pasted.
-
-## 4. RIGHT-SIDE DIMENSION AREA
-Keep the white area on the right exactly as in Reference Image 2 (panel drawing, arrows and labels). It is replaced by the tool afterwards.
-
-## 5. STRICT ROOM ENVIRONMENT LOCK
-Keep everything else from Reference Image 2 unchanged: architecture, ceiling and floor, bed, headboard, pillows and bedding, nightstand, books, bowl, glass carafe, pendant lamp and its cord, lighting, shadows, camera angle, perspective, framing and composition. Do not modify, remove, resize or reposition any furniture or accessory. The only change is the wall panel product.
-
-## 6. LIGHTING AND PHOTOREALISTIC QUALITY
-Premium architectural interior render: realistic interior lighting, accurate material appearance, natural metallic reflections where present, detailed textures, realistic contact shadows, correct perspective and wall integration, sharp product details. Avoid distorted geometry, blurred textures, artificial reflections, inconsistent spacing and unrealistic materials.
-
-## 7. OUTPUT
-Square 1:1, premium photorealistic architectural visualization, professional e-commerce presentation.
-
-## FINAL PRIORITY
-1. PRODUCT IDENTITY — Reference Image 1 controls the product design.
-2. TRUE SIZE AND SPACING — Reference Image 4 controls module width, groove positions and coverage.
-3. CONTINUOUS PROFILE — as in Reference Image 3, no horizontal joints.
-4. ROOM ENVIRONMENT — Reference Image 2 controls everything else.
-`,
+Output: 1:1 square, room render left, dimension view right, clearly
+separated.`,
 
     // LIFESTYLE (rajusd's prompt, colour words made general + true-size layout as image 3). Inputs: living template, new DIM, layout.
     LIFESTYLE: `# GPT IMAGE 2.5 – SUNBURST MODULE
@@ -449,6 +344,10 @@ Treat the reference louver as a fixed-size, repeatable manufactured product modu
 Repeat the same module consistently across the complete TV feature wall. Preserve its original proportions and spacing, allowing only natural boundary termination where the installation meets the existing wall edges.
 
 **The final result must look like the exact same louver product installed in two different rooms, without any change in its manufacturing dimensions or design.**
+
+### 3B. PANEL COUNT LOCK
+
+The TV feature wall is about {{LIVING_WALL_W}} mm wide (from its left edge to the right edge of the image). Each panel is {{WIDTH}} mm wide with {{SECTIONS}} sections, so the wall shows about {{LIVING_PANELS}} panels = {{LIVING_SECTIONS}} sections across, getting narrower towards the far (left) end because of the perspective. This is the same module size as in Image 2. Do not make the sections wider or fewer.
 
 ### 4. COMPLETE FEATURE WALL COVERAGE
 
@@ -585,10 +484,7 @@ The final output must be immediately recognizable as Image 1, with the sole visi
   function getPrompt(key, dims) {
     let t = DEFAULT_PROMPTS[key];
     try { const v = localStorage.getItem(LS_PROMPT + key); if (v && v.trim()) t = v; } catch (_) { /* storage off */ }
-    if (dims) {
-      const ratio = dims.width > 0 ? Math.round(dims.height / dims.width * 10) / 10 : '';
-      t = t.split('{{WIDTH}}').join(dims.width).split('{{HEIGHT}}').join(dims.height).split('{{DEPTH}}').join(dims.depth).split('{{RATIO}}').join(ratio);
-    }
+    if (dims) for (const [k, v] of Object.entries(dims)) t = t.split('{{' + k + '}}').join(v);
     return t;
   }
   function setPrompt(key, text) {
