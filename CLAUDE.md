@@ -43,7 +43,7 @@ tools/                      build scripts (e.g. build_truescale_zip.py)
 | Tool | Folder | Port | Status |
 |---|---|---|---|
 | TrueScale | truescale/ | 5185 | v1.1 live. Based on Vinay Varghese's Human Scale Reference. |
-| PanelPDP | panelpdp/ | 5186 | v0.2 beta. Code makes true-scale layouts, AI (Answerly via own helper, setup 1.0.0) finishes them; checks colour + ridges. Room templates in panelpdp/templates/ (mask + light map + px/mm in panelpdp.js). Zip: tools/build_panelpdp_zip.py. |
+| PanelPDP | panelpdp/ | 5186 | v0.3 beta (HERO = rajusd's prompt + vendor photo only, GPT Image 2.5 Sunburst). Code makes true-scale layouts, AI (Answerly via own helper, setup 1.0.0) finishes them; checks colour + ridges. Room templates in panelpdp/templates/ (mask + light map + px/mm in panelpdp.js). Zip: tools/build_panelpdp_zip.py. |
 
 ## Planned
 - Google sign-in for approved @livspace.com users, verified by the bridge (needs an OAuth Client ID

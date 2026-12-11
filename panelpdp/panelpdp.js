@@ -1,4 +1,5 @@
 /* PanelPDP — page logic.
+ * v0.3 (2026-12-11): HERO AI job = rajusd's prompt + the uploaded vendor photo only (no code layout).
  * v0.2 (2026-12-11): rajusd's hand-made masks + new angled living room (wall drawn in perspective).
  *   DIM panel drawing now uses the true width : height ratio from the sheet.
  *   AI finish through Answerly (own helper, port 5186), AI/Code switch, Regenerate,
@@ -91,6 +92,7 @@
     try {
       const img = await loadImage(url);
       state.img = img;
+      state.refFile = file; // the vendor photo exactly as uploaded (HERO's only AI reference)
       $('drop-text').textContent = file.name;
       // Guess the SKU from the file name if the field is empty
       if (!$('f-sku').value.trim()) $('f-sku').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
@@ -347,10 +349,11 @@
     const o = state.outputs[key]; if (!o || o.busy || !aiReady()) return;
     const model = pickModel(key, modelOverride);
     const pr = state.outputs.PR.code.blob;
-    const images = key === 'PR'
-      ? [{ blob: o.code.blob, name: 'pr-code.jpg', label: 'real sample, straightened, on white (ground truth)' }]
-      : [{ blob: o.code.blob, name: key.toLowerCase() + '-layout.jpg', label: key === 'HERO' ? 'composition guide' : 'layout to keep' },
-         { blob: pr, name: 'sample.jpg', label: 'real sample straight-on (ground truth for material and profile)' }];
+    let images;
+    if (key === 'PR') images = [{ blob: o.code.blob, name: 'pr-code.jpg', label: 'real sample, straightened, on white (ground truth)' }];
+    else if (key === 'HERO') images = [{ blob: state.refFile || pr, name: (state.refFile && state.refFile.name) || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' }];
+    else images = [{ blob: o.code.blob, name: key.toLowerCase() + '-layout.jpg', label: 'layout to keep' },
+      { blob: pr, name: 'sample.jpg', label: 'real sample straight-on (ground truth for material and profile)' }];
     o.busy = true; o.abort = new AbortController(); o.status = `AI (${model}) starting…`; renderCard(key);
     try {
       const blob = await PanelAI.runJob({
