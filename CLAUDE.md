@@ -23,7 +23,7 @@ tools/                      build scripts (e.g. build_truescale_zip.py)
   Load any library from a pinned CDN version (esm.sh, jsdelivr or cdnjs).
 - **Local helpers (bridges):**
   - Each tool gets its own port, install folder and link handler so tools never clash.
-    Ports in use: TrueScale = 5185. Pick the next free one (5186, 5187…) and record it here.
+    Ports in use: TrueScale = 5185, PanelPDP = 5186. Pick the next free one (5186, 5187…) and record it here.
   - `allowedOrigins` must list exact origins only: `https://rajusd-repo.github.io` and the
     helper's own `http://127.0.0.1:<port>`. Never `null`, never wildcards like `*.github.io`.
   - Secrets stay inside the helper (on Windows, lock files with icacls), never in browser storage.
@@ -43,7 +43,7 @@ tools/                      build scripts (e.g. build_truescale_zip.py)
 | Tool | Folder | Port | Status |
 |---|---|---|---|
 | TrueScale | truescale/ | 5185 | v1.1 live. Based on Vinay Varghese's Human Scale Reference. |
-| PanelPDP | panelpdp/ | — (no helper yet; reserve 5186 for the Answerly step) | v0.1 beta. Browser-only. Room templates in panelpdp/templates/ (mask + light map + px/mm in panelpdp.js). |
+| PanelPDP | panelpdp/ | 5186 | v0.2 beta. Code makes true-scale layouts, AI (Answerly via own helper, setup 1.0.0) finishes them; checks colour + ridges. Room templates in panelpdp/templates/ (mask + light map + px/mm in panelpdp.js). Zip: tools/build_panelpdp_zip.py. |
 
 ## Planned
 - Google sign-in for approved @livspace.com users, verified by the bridge (needs an OAuth Client ID

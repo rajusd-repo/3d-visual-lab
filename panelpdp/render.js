@@ -324,25 +324,43 @@
   // tpl = { base, mask, shade (Image), pxPerMm, floorY, width, height }
   PDP.renderWall = function (tile, tpl, widthMm, mode, seedText, stretch) {
     const W = tpl.width, H = tpl.height;
-    const cw = widthMm * tpl.pxPerMm;
-    const th = tile.height * (cw / tile.width) * (stretch || 1);
-    const colH = Math.ceil(tpl.floorY + th * 2 + 4);
-    const col = PDP.column(tile, Math.max(2, Math.round(cw)), colH, mode, stretch);
-    const wall = canvas(W, H), wx = ctx2d(wall);
-    wx.imageSmoothingQuality = 'high';
     const rand = rng(hashStr(seedText || 'x'));
-    const start = -rand() * cw;
-    for (let i = 0; start + i * cw < W; i++) {
-      const xa = Math.round(start + i * cw), xb = Math.round(start + (i + 1) * cw);
-      const off = Math.round(rand() * th * 2); // different vertical start per panel → less visible repetition
-      wx.drawImage(col, 0, off, col.width, tpl.floorY, xa, 0, xb - xa, tpl.floorY);
+    // Lay panels side by side on a flat wall (canvas `flat`, px per mm = s, floor at y = floorPx).
+    function layPanels(flatW, flatH, s, floorPx, randomStart) {
+      const cw = widthMm * s, th = tile.height * (cw / tile.width) * (stretch || 1);
+      const col = PDP.column(tile, Math.max(2, Math.round(cw)), Math.ceil(floorPx + th * 2 + 4), mode, stretch);
+      const flat = canvas(flatW, flatH), fx = ctx2d(flat);
+      fx.imageSmoothingQuality = 'high';
+      const start = randomStart ? -rand() * cw : 0;
+      for (let i = 0; start + i * cw < flatW; i++) {
+        const xa = Math.round(start + i * cw), xb = Math.round(start + (i + 1) * cw);
+        const off = Math.round(rand() * th * 2); // different vertical start per panel → less visible repetition
+        fx.drawImage(col, 0, off, col.width, floorPx, xa, 0, xb - xa, floorPx);
+      }
+      return flat;
     }
+    let wall;
+    if (tpl.plane) {
+      // Angled wall: build it flat in millimetres, then project it into the photo (perspective).
+      const p = tpl.plane, s = p.pxPerMm;
+      const Umm = Math.max(...p.mm.map((q) => q[0])), Hmm = Math.max(...p.mm.map((q) => q[1]));
+      const flat = layPanels(Math.ceil(Umm * s) + 2, Math.ceil(Hmm * s) + 2, s, Math.ceil(Hmm * s) + 2, false);
+      const src = ctx2d(flat).getImageData(0, 0, flat.width, flat.height);
+      wall = canvas(W, H);
+      const dst = ctx2d(wall).createImageData(W, H);
+      const imgPts = p.img.map(([x, y]) => ({ x, y })), flatPts = p.mm.map(([u, v]) => ({ x: u * s, y: (Hmm - v) * s }));
+      warpInto(src, dst, homography(imgPts, flatPts));
+      ctx2d(wall).putImageData(dst, 0, 0);
+    } else {
+      wall = layPanels(W, H, tpl.pxPerMm, tpl.floorY, true);
+    }
+    const wx = ctx2d(wall);
     // Composite: out = base*(1-a) + panel*light*a
     const read = (im) => { const c = canvas(W, H); ctx2d(c).drawImage(im, 0, 0, W, H); return ctx2d(c).getImageData(0, 0, W, H).data; };
     const B = read(tpl.base), M = read(tpl.mask), S = read(tpl.shade);
     const out = ctx2d(wall).getImageData(0, 0, W, H), P = out.data;
     for (let i = 0; i < P.length; i += 4) {
-      const a = M[i] / 255;
+      const a = M[i] / 255 * (P[i + 3] / 255);
       if (a <= 0) { P[i] = B[i]; P[i + 1] = B[i + 1]; P[i + 2] = B[i + 2]; P[i + 3] = 255; continue; }
       const r = P[i] * S[i] / 127.5, g = P[i + 1] * S[i + 1] / 127.5, b = P[i + 2] * S[i + 2] / 127.5;
       P[i] = B[i] + (Math.min(255, r) - B[i]) * a;
@@ -450,39 +468,53 @@
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, OUT, OUT);
     const room = PDP.renderWall(tile, tpl, dims.width, mode, seedText, stretch);
     cx.drawImage(room, 0, 0);
-    // panel drawing (same layout as the approved DIM images)
-    const midX = tpl.width + (OUT - tpl.width) * 0.39 + 20;
-    const pw = 108, top = 145, bottom = 1735;
+    // Panel drawing at its TRUE width : height ratio, as large as the space allows.
+    const font = (px) => `500 ${px}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
+    const W = Math.max(1, dims.width), Hmm = Math.max(1, dims.height);
+    const areaL = tpl.width + 150, areaR = OUT - 50;     // room for the height arrow + label on the left
+    const areaT = 150, areaB = 1735;                      // room for the width label on top, depth text below
+    const s = Math.min((areaB - areaT) / Hmm, (areaR - areaL) / W);   // px per mm, same both ways
+    const pw = Math.max(6, Math.round(W * s)), ph = Math.max(6, Math.round(Hmm * s));
+    const midX = (areaL + areaR) / 2;
     const x0 = Math.round(midX - pw / 2), x1 = x0 + pw;
+    const top = Math.round((areaT + areaB) / 2 - ph / 2), bottom = top + ph;
     let capH = 0;
-    if (cap) capH = Math.round(cap.height * pw / cap.width);
-    const body = PDP.column(tile, pw, bottom - top - capH, mode, stretch);
+    if (cap) capH = Math.min(Math.round(cap.height * pw / cap.width), Math.round(ph * 0.25));
+    const body = PDP.column(tile, pw, Math.max(1, ph - capH), mode, stretch);
     cx.imageSmoothingQuality = 'high';
     if (cap) cx.drawImage(cap, x0, top, pw, capH);
     cx.drawImage(body, x0, top + capH);
     // subtle edge so a light panel still reads on white
-    cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + capH + 0.75, pw - 1.5, bottom - top - capH - 1.5);
+    cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + capH + 0.75, pw - 1.5, ph - capH - 1.5);
     // dimension lines
     const ink = '#111';
     cx.strokeStyle = ink; cx.fillStyle = ink; cx.lineWidth = 4; cx.lineCap = 'butt';
-    const font = (px) => `500 ${px}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
-    // width (top)
-    const yW = 96;
-    cx.beginPath(); cx.moveTo(x0 + 14, yW); cx.lineTo(x1 - 14, yW); cx.stroke();
-    arrowHead(cx, x0 + 2, yW, 'left', 11); arrowHead(cx, x1 - 2, yW, 'right', 11);
+    const ah = Math.min(11, pw / 5, ph / 5);
+    // width (above the panel)
+    const yW = top - 50;
+    cx.beginPath(); cx.moveTo(x0 + ah, yW); cx.lineTo(x1 - ah, yW); cx.stroke();
+    arrowHead(cx, x0 + 2, yW, 'left', ah); arrowHead(cx, x1 - 2, yW, 'right', ah);
     cx.beginPath(); cx.moveTo(x0, yW - 22); cx.lineTo(x0, yW + 22); cx.moveTo(x1, yW - 22); cx.lineTo(x1, yW + 22); cx.stroke();
     cx.font = font(56); cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
     cx.fillText(`${fmt(dims.width)} mm`, midX, yW - 30);
-    // height (left)
+    // height (left of the panel)
     const xH = x0 - 62;
-    cx.beginPath(); cx.moveTo(xH, top + 14); cx.lineTo(xH, bottom - 14); cx.stroke();
-    arrowHead(cx, xH, top + 2, 'up', 11); arrowHead(cx, xH, bottom - 2, 'down', 11);
+    cx.beginPath(); cx.moveTo(xH, top + ah); cx.lineTo(xH, bottom - ah); cx.stroke();
+    arrowHead(cx, xH, top + 2, 'up', ah); arrowHead(cx, xH, bottom - 2, 'down', ah);
     cx.beginPath(); cx.moveTo(xH - 24, top); cx.lineTo(xH + 24, top); cx.moveTo(xH - 24, bottom); cx.lineTo(xH + 24, bottom); cx.stroke();
-    cx.save(); cx.translate(xH - 26, (top + bottom) / 2); cx.rotate(-Math.PI / 2);
-    cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(`${fmt(dims.height)} mm`, 0, 0); cx.restore();
+    const hText = `${fmt(dims.height)} mm`;
+    let fs = 56; cx.font = font(fs);
+    while (fs > 36 && cx.measureText(hText).width + 20 > ph) { fs -= 2; cx.font = font(fs); }
+    if (cx.measureText(hText).width + 20 <= ph) {
+      cx.save(); cx.translate(xH - 26, (top + bottom) / 2); cx.rotate(-Math.PI / 2);
+      cx.textAlign = 'center'; cx.fillText(hText, 0, 0); cx.restore();
+    } else { // very short panel: write the height under its arrow instead
+      cx.font = font(48); cx.textAlign = 'left'; cx.fillText(hText, xH - 24, bottom + 64);
+    }
+    cx.font = font(56);
     // depth
     cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = font(56);
-    cx.fillText(`Depth: ${fmt(dims.depth)} mm`, midX, 1885);
+    cx.fillText(`Depth: ${fmt(dims.depth)} mm`, midX, Math.max(1885, bottom + 150));
     return c;
   };
 
@@ -499,6 +531,62 @@
     const d = ctx2d(c).getImageData(0, 0, c.width, c.height).data; let r = 0, g = 0, b = 0, n = 0;
     for (let i = 0; i < d.length; i += 16) { if (d[i + 3] < 200) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
     return n ? [r / n, g / n, b / n].map(Math.round) : [0, 0, 0];
+  };
+
+  /* ---------- Checks: does the AI result still match the code version? ---------- */
+  const readPx = (src, w, h) => { const c = canvas(w, h); ctx2d(c).drawImage(src, 0, 0, w, h); return ctx2d(c).getImageData(0, 0, w, h).data; };
+
+  // Wall: same colour and same ridge positions (column brightness pattern) inside the wall mask.
+  PDP.compareWall = function (codeC, aiC, tpl) {
+    const W = tpl.width, H = tpl.height, S = 0.5; // work at half size
+    const w = Math.round(W * S), h = Math.round(H * S);
+    const M = readPx(tpl.mask, w, h);
+    const crop = (src) => { const c = canvas(w, h); ctx2d(c).drawImage(src, 0, 0, W, H, 0, 0, w, h); return ctx2d(c).getImageData(0, 0, w, h).data; };
+    const A = crop(codeC), B = crop(aiC);
+    const colA = new Float64Array(w), colB = new Float64Array(w), n = new Float64Array(w);
+    let sa = [0, 0, 0], sb = [0, 0, 0], N = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4; if (M[o] < 235) continue;
+      const la = A[o] * 0.3 + A[o + 1] * 0.59 + A[o + 2] * 0.11, lb = B[o] * 0.3 + B[o + 1] * 0.59 + B[o + 2] * 0.11;
+      colA[x] += la; colB[x] += lb; n[x]++;
+      for (let k = 0; k < 3; k++) { sa[k] += A[o + k]; sb[k] += B[o + k]; } N++;
+    }
+    if (N < 1000) return null;
+    sa = sa.map((v) => v / N); sb = sb.map((v) => v / N);
+    const colourDiff = Math.hypot(sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2]);
+    // high-pass the column profiles so lighting changes do not count, only the ridge pattern
+    const prof = (col) => {
+      const p = Array.from(col, (v, i) => (n[i] > 20 ? v / n[i] : NaN));
+      const out = new Float64Array(w).fill(NaN), r = Math.max(4, Math.round(tpl.pxPerMm * 60 * S));
+      for (let i = 0; i < w; i++) {
+        if (Number.isNaN(p[i])) continue;
+        let s = 0, c = 0; for (let k = -r; k <= r; k++) { const v = p[i + k]; if (v === v && v !== undefined) { s += v; c++; } }
+        out[i] = p[i] - s / c;
+      }
+      return out;
+    };
+    const pa = prof(colA), pb = prof(colB);
+    let best = -1;
+    for (let sh = -3; sh <= 3; sh++) {
+      let sxy = 0, sxx = 0, syy = 0;
+      for (let i = 0; i < w; i++) { const a = pa[i], b = pb[i + sh]; if (!(a === a) || !(b === b) || b === undefined) continue; sxy += a * b; sxx += a * a; syy += b * b; }
+      if (sxx > 0 && syy > 0) best = Math.max(best, sxy / Math.sqrt(sxx * syy));
+    }
+    return { colourDiff: Math.round(colourDiff), ridgeMatch: Math.round(best * 100) / 100, codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
+  };
+
+  // Sample on white (PR): same outline and same colour.
+  PDP.compareSample = function (codeC, aiC) {
+    const w = 512, h = 512, A = readPx(codeC, w, h), B = readPx(aiC, w, h);
+    let inter = 0, uni = 0, sa = [0, 0, 0], sb = [0, 0, 0], N = 0;
+    for (let i = 0; i < A.length; i += 4) {
+      const fa = A[i] + A[i + 1] + A[i + 2] < 720, fb = B[i] + B[i + 1] + B[i + 2] < 720;
+      if (fa && fb) inter++; if (fa || fb) uni++;
+      if (fa && fb) { for (let k = 0; k < 3; k++) { sa[k] += A[i + k]; sb[k] += B[i + k]; } N++; }
+    }
+    if (!N) return null;
+    sa = sa.map((v) => v / N); sb = sb.map((v) => v / N);
+    return { outline: Math.round(inter / uni * 100) / 100, colourDiff: Math.round(Math.hypot(sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2])), codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
   };
 
   window.PDP = PDP;

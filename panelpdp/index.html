@@ -9,8 +9,11 @@
 </head>
 <body>
   <header class="pp-header">
-    <div class="pp-brand"><a href="../" class="pp-home" title="All tools">3D Visual Lab</a><span>/</span><strong>PanelPDP</strong><span class="pp-badge">Beta · v0.1</span></div>
-    <div class="pp-header-note">Runs in your browser — photos are not uploaded anywhere.</div>
+    <div class="pp-brand"><a href="../" class="pp-home" title="All tools">3D Visual Lab</a><span>/</span><strong>PanelPDP</strong><span class="pp-badge">Beta · v0.2</span></div>
+    <div class="pp-header-right">
+      <span class="pp-header-note" id="privacy-note">Code steps run in your browser. AI steps send the images to Answerly.</span>
+      <button type="button" class="pp-ai-chip" id="ai-chip" title="Answerly helper and token"><span class="pp-dot" id="ai-dot"></span><span id="ai-chip-text">Checking Answerly…</span></button>
+    </div>
   </header>
 
   <div class="pp-layout">
@@ -62,6 +65,20 @@
         <p class="pp-hint">Walls use the true panel width, so the number of ridges per metre matches the product.</p>
       </section>
 
+      <section class="pp-card">
+        <h2><span class="pp-step">5</span> AI finish (Answerly)</h2>
+        <label class="pp-check"><input id="o-ai" type="checkbox" checked /> Finish the images with AI</label>
+        <label class="pp-field">Model
+          <select id="o-model"><option value="">Recommended for each image</option></select>
+        </label>
+        <div class="pp-grid2" style="margin-top:8px">
+          <label class="pp-field">Size<select id="o-size"><option>1K</option><option selected>2K</option><option>4K</option></select></label>
+          <label class="pp-field" id="quality-wrap" hidden>Quality<select id="o-quality"></select></label>
+        </div>
+        <button type="button" id="btn-prompts" class="pp-btn pp-btn-sm" style="margin-top:10px">Edit prompts</button>
+        <p class="pp-hint">The code images are made first. AI then makes each one realistic while the tool checks that colour and ridge positions stay the same. You can switch every image between <b>AI</b> and <b>Code</b> and regenerate it with another model.</p>
+      </section>
+
       <div class="pp-actions">
         <button id="btn-make" class="pp-btn pp-btn-primary" disabled>Make images</button>
         <button id="btn-zip" class="pp-btn" disabled>Download all (.zip)</button>
@@ -90,18 +107,44 @@
 
       <section class="pp-results">
         <div class="pp-panel-head"><h3>Results (2048 × 2048 JPG)</h3><span class="pp-chip" id="colour-info"></span></div>
-        <div class="pp-grid4" id="results">
-          <figure data-key="HERO"><div class="pp-thumb"></div><figcaption>HERO <a class="pp-dl" hidden>Download</a></figcaption></figure>
-          <figure data-key="PR"><div class="pp-thumb"></div><figcaption>PR <a class="pp-dl" hidden>Download</a></figcaption></figure>
-          <figure data-key="DIM"><div class="pp-thumb"></div><figcaption>DIM <a class="pp-dl" hidden>Download</a></figcaption></figure>
-          <figure data-key="LIFESTYLE"><div class="pp-thumb"></div><figcaption>LIFESTYLE <a class="pp-dl" hidden>Download</a></figcaption></figure>
-        </div>
+        <div class="pp-grid4" id="results"></div>
       </section>
     </main>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <div class="pp-modal" id="modal-ai" hidden>
+    <div class="pp-modal-box" role="dialog" aria-labelledby="ai-title">
+      <div class="pp-panel-head"><h3 id="ai-title">Answerly connection</h3><button type="button" class="pp-x" data-close>×</button></div>
+      <p class="pp-status" id="ai-status"></p>
+      <div id="ai-offline">
+        <p class="pp-hint">AI steps need the small <b>PanelPDP helper</b> running on this PC (port 5186). It keeps your Answerly token, so the token never sits in the browser.</p>
+        <ol class="pp-steps">
+          <li><a href="../dist/panelpdp.zip" download>Download panelpdp.zip</a>, extract it, and double-click <b>Setup PanelPDP.bat</b> (first time only).</li>
+          <li>Later, just click <b>Connect helper</b>. If Chrome asks about local network access, click <b>Allow</b>.</li>
+        </ol>
+        <button type="button" class="pp-btn pp-btn-primary" id="btn-connect">Connect helper</button>
+      </div>
+      <form id="ai-token-form" hidden>
+        <p class="pp-hint">1. <a href="#" id="open-session">Open the Answerly session page</a> (signed in) → Ctrl+A → Ctrl+C.<br />2. Paste it here and click Save.</p>
+        <textarea id="ai-token" rows="4" placeholder='{"user":…,"accessToken":"…"}'></textarea>
+        <div class="pp-row"><button type="submit" class="pp-btn pp-btn-primary">Save token</button><button type="button" class="pp-btn" id="btn-clear-token">Clear saved token</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="pp-modal" id="modal-prompts" hidden>
+    <div class="pp-modal-box pp-wide" role="dialog" aria-labelledby="pr-title">
+      <div class="pp-panel-head"><h3 id="pr-title">AI prompts</h3><button type="button" class="pp-x" data-close>×</button></div>
+      <p class="pp-hint">Saved in this browser. "Reset" brings back the built-in prompt.</p>
+      <div class="pp-tabs" id="prompt-tabs"></div>
+      <textarea id="prompt-text" rows="18"></textarea>
+      <div class="pp-row"><button type="button" class="pp-btn pp-btn-primary" id="btn-prompt-save">Save</button><button type="button" class="pp-btn" id="btn-prompt-reset">Reset to built-in</button></div>
+    </div>
+  </div>
+
   <script src="render.js"></script>
+  <script src="ai.js"></script>
   <script src="panelpdp.js"></script>
 </body>
 </html>
