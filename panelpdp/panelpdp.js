@@ -1,5 +1,6 @@
 /* PanelPDP — page logic.
- * v0.2 (2026-12-11): AI finish through Answerly (own helper, port 5186), AI/Code switch, Regenerate,
+ * v0.2 (2026-12-11): DIM panel drawing now uses the true width : height ratio from the sheet.
+ *   AI finish through Answerly (own helper, port 5186), AI/Code switch, Regenerate,
  *   colour + ridge checks; room templates without old-wall leftovers.
  * v0.1 (2026-12-11): first version. Product details + vendor photo → HERO, PR, DIM, LIFESTYLE (2048 px JPG) → zip.
  */

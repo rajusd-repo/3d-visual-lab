@@ -450,39 +450,53 @@
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, OUT, OUT);
     const room = PDP.renderWall(tile, tpl, dims.width, mode, seedText, stretch);
     cx.drawImage(room, 0, 0);
-    // panel drawing (same layout as the approved DIM images)
-    const midX = tpl.width + (OUT - tpl.width) * 0.39 + 20;
-    const pw = 108, top = 145, bottom = 1735;
+    // Panel drawing at its TRUE width : height ratio, as large as the space allows.
+    const font = (px) => `500 ${px}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
+    const W = Math.max(1, dims.width), Hmm = Math.max(1, dims.height);
+    const areaL = tpl.width + 150, areaR = OUT - 50;     // room for the height arrow + label on the left
+    const areaT = 150, areaB = 1735;                      // room for the width label on top, depth text below
+    const s = Math.min((areaB - areaT) / Hmm, (areaR - areaL) / W);   // px per mm, same both ways
+    const pw = Math.max(6, Math.round(W * s)), ph = Math.max(6, Math.round(Hmm * s));
+    const midX = (areaL + areaR) / 2;
     const x0 = Math.round(midX - pw / 2), x1 = x0 + pw;
+    const top = Math.round((areaT + areaB) / 2 - ph / 2), bottom = top + ph;
     let capH = 0;
-    if (cap) capH = Math.round(cap.height * pw / cap.width);
-    const body = PDP.column(tile, pw, bottom - top - capH, mode, stretch);
+    if (cap) capH = Math.min(Math.round(cap.height * pw / cap.width), Math.round(ph * 0.25));
+    const body = PDP.column(tile, pw, Math.max(1, ph - capH), mode, stretch);
     cx.imageSmoothingQuality = 'high';
     if (cap) cx.drawImage(cap, x0, top, pw, capH);
     cx.drawImage(body, x0, top + capH);
     // subtle edge so a light panel still reads on white
-    cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + capH + 0.75, pw - 1.5, bottom - top - capH - 1.5);
+    cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + capH + 0.75, pw - 1.5, ph - capH - 1.5);
     // dimension lines
     const ink = '#111';
     cx.strokeStyle = ink; cx.fillStyle = ink; cx.lineWidth = 4; cx.lineCap = 'butt';
-    const font = (px) => `500 ${px}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
-    // width (top)
-    const yW = 96;
-    cx.beginPath(); cx.moveTo(x0 + 14, yW); cx.lineTo(x1 - 14, yW); cx.stroke();
-    arrowHead(cx, x0 + 2, yW, 'left', 11); arrowHead(cx, x1 - 2, yW, 'right', 11);
+    const ah = Math.min(11, pw / 5, ph / 5);
+    // width (above the panel)
+    const yW = top - 50;
+    cx.beginPath(); cx.moveTo(x0 + ah, yW); cx.lineTo(x1 - ah, yW); cx.stroke();
+    arrowHead(cx, x0 + 2, yW, 'left', ah); arrowHead(cx, x1 - 2, yW, 'right', ah);
     cx.beginPath(); cx.moveTo(x0, yW - 22); cx.lineTo(x0, yW + 22); cx.moveTo(x1, yW - 22); cx.lineTo(x1, yW + 22); cx.stroke();
     cx.font = font(56); cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
     cx.fillText(`${fmt(dims.width)} mm`, midX, yW - 30);
-    // height (left)
+    // height (left of the panel)
     const xH = x0 - 62;
-    cx.beginPath(); cx.moveTo(xH, top + 14); cx.lineTo(xH, bottom - 14); cx.stroke();
-    arrowHead(cx, xH, top + 2, 'up', 11); arrowHead(cx, xH, bottom - 2, 'down', 11);
+    cx.beginPath(); cx.moveTo(xH, top + ah); cx.lineTo(xH, bottom - ah); cx.stroke();
+    arrowHead(cx, xH, top + 2, 'up', ah); arrowHead(cx, xH, bottom - 2, 'down', ah);
     cx.beginPath(); cx.moveTo(xH - 24, top); cx.lineTo(xH + 24, top); cx.moveTo(xH - 24, bottom); cx.lineTo(xH + 24, bottom); cx.stroke();
-    cx.save(); cx.translate(xH - 26, (top + bottom) / 2); cx.rotate(-Math.PI / 2);
-    cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(`${fmt(dims.height)} mm`, 0, 0); cx.restore();
+    const hText = `${fmt(dims.height)} mm`;
+    let fs = 56; cx.font = font(fs);
+    while (fs > 36 && cx.measureText(hText).width + 20 > ph) { fs -= 2; cx.font = font(fs); }
+    if (cx.measureText(hText).width + 20 <= ph) {
+      cx.save(); cx.translate(xH - 26, (top + bottom) / 2); cx.rotate(-Math.PI / 2);
+      cx.textAlign = 'center'; cx.fillText(hText, 0, 0); cx.restore();
+    } else { // very short panel: write the height under its arrow instead
+      cx.font = font(48); cx.textAlign = 'left'; cx.fillText(hText, xH - 24, bottom + 64);
+    }
+    cx.font = font(56);
     // depth
     cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = font(56);
-    cx.fillText(`Depth: ${fmt(dims.depth)} mm`, midX, 1885);
+    cx.fillText(`Depth: ${fmt(dims.depth)} mm`, midX, Math.max(1885, bottom + 150));
     return c;
   };
 
