@@ -1,5 +1,6 @@
 /* PanelPDP — page logic.
- * v0.3 (2026-12-11): room AI jobs get 3 images (room, layout, sample) and re-render the whole picture.
+ * v0.3 (2026-12-11): PR AI job = rajusd's prompt + vendor photo; PR check compares proportions + colour.
+ *   room AI jobs get 3 images (room, layout, sample) and re-render the whole picture.
  *   HERO AI job = rajusd's prompt + the uploaded vendor photo only (no code layout).
  * v0.2 (2026-12-11): rajusd's hand-made masks + new angled living room (wall drawn in perspective).
  *   DIM panel drawing now uses the true width : height ratio from the sheet.
@@ -364,8 +365,7 @@
     const model = pickModel(key, modelOverride);
     const pr = state.outputs.PR.code.blob;
     let images;
-    if (key === 'PR') images = [{ blob: o.code.blob, name: 'pr-code.jpg', label: 'real sample, straightened, on white (ground truth)' }];
-    else if (key === 'HERO') images = [{ blob: state.refFile || pr, name: (state.refFile && state.refFile.name) || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' }];
+    if (key === 'PR' || key === 'HERO') images = [{ blob: state.refFile || pr, name: (state.refFile && state.refFile.name) || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' }];
     else images = [{ blob: await roomReference(key, o), name: key.toLowerCase() + '-room.jpg', label: 'ROOM REFERENCE (room as it must look; old panel on the wall)' },
       { blob: o.code.blob, name: key.toLowerCase() + '-layout.jpg', label: 'PANEL LAYOUT (new panel at true size and spacing)' },
       { blob: state.refFile || pr, name: 'sample.jpg', label: 'PRODUCT REFERENCE (real panel sample, straight-on)' }];
@@ -386,20 +386,20 @@
       if (key === 'DIM' || key === 'LIFESTYLE') {
         const r = PDP.compareWall(o.code.canvas, c, key === 'DIM' ? TEMPLATES.bedroom : TEMPLATES.living);
         if (r) {
-          check.push([r.ridgeMatch >= 0.45, r.ridgeMatch >= 0.45 ? `Ridges match (${r.ridgeMatch})` : `Ridges changed? (${r.ridgeMatch})`]);
-          check.push([r.colourDiff <= 28, r.colourDiff <= 28 ? `Colour ok (Δ${r.colourDiff})` : `Colour shifted (Δ${r.colourDiff})`]);
+          check.push([r.ridgeMatch >= 0.45, r.ridgeMatch >= 0.45 ? `Ridges match (${r.ridgeMatch})` : `Ridges changed? (${r.ridgeMatch})`, true]);
+          check.push([r.colourDiff <= 30, r.colourDiff <= 30 ? `Colour ok (Δ${r.colourDiff})` : `Colour differs (Δ${r.colourDiff}) — compare`]);
         }
       } else if (key === 'PR') {
         const r = PDP.compareSample(o.code.canvas, c);
         if (r) {
-          check.push([r.outline >= 0.9, r.outline >= 0.9 ? `Outline same (${r.outline})` : `Outline changed (${r.outline})`]);
-          check.push([r.colourDiff <= 24, r.colourDiff <= 24 ? `Colour ok (Δ${r.colourDiff})` : `Colour shifted (Δ${r.colourDiff})`]);
+          check.push([r.shape >= 0.92, r.shape >= 0.92 ? `Proportions ok (${r.shape})` : `Proportions changed (${r.shape})`, true]);
+          check.push([r.colourDiff <= 30, r.colourDiff <= 30 ? `Colour ok (Δ${r.colourDiff})` : `Colour differs (Δ${r.colourDiff}) — compare`]);
         }
       }
       if (o.ai) URL.revokeObjectURL(o.ai.url);
       o.ai = await version(c); o.ai.check = check; o.ai.model = model;
-      const flagged = check.some(([ok]) => !ok);
-      // a result that fails a check is kept aside: the code version stays selected until you pick AI
+      // shape problems (ridges, proportions) keep the code version selected; colour only warns
+      const flagged = check.some(([ok, , hard]) => !ok && hard);
       o.use = flagged ? 'code' : 'ai';
       o.status = flagged ? `AI (${model}) differs from the real panel — click AI to compare, or Regenerate` : `AI: ${model}`;
     } catch (err) {
