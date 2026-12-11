@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PanelPDP — wall panel product images</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/roboto-condensed@5.2.8/500.css" />
+  <link rel="stylesheet" href="panelpdp.css" />
+</head>
+<body>
+  <header class="pp-header">
+    <div class="pp-brand"><a href="../" class="pp-home" title="All tools">3D Visual Lab</a><span>/</span><strong>PanelPDP</strong><span class="pp-badge">Beta · v0.1</span></div>
+    <div class="pp-header-note">Runs in your browser — photos are not uploaded anywhere.</div>
+  </header>
+
+  <div class="pp-layout">
+    <aside class="pp-side">
+      <section class="pp-card">
+        <h2><span class="pp-step">1</span> Product</h2>
+        <label class="pp-label" for="paste-row">Paste a row copied from the sheet (optional)</label>
+        <textarea id="paste-row" rows="2" placeholder="Fiora 04	127	2438	12	Fluted	Seamless	https://drive…"></textarea>
+        <a id="ref-link" class="pp-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open the reference photo in Drive ↗</a>
+        <div class="pp-grid2">
+          <label class="pp-field pp-span2">SKU name<input id="f-sku" type="text" placeholder="Fiora 04" /></label>
+          <label class="pp-field">Width (mm)<input id="f-width" type="number" min="1" step="0.5" placeholder="127" /></label>
+          <label class="pp-field">Height (mm)<input id="f-height" type="number" min="1" step="1" placeholder="2438" /></label>
+          <label class="pp-field">Thickness (mm)<input id="f-depth" type="number" min="0.5" step="0.5" placeholder="12" /></label>
+        </div>
+      </section>
+
+      <section class="pp-card">
+        <h2><span class="pp-step">2</span> Vendor photo</h2>
+        <label class="pp-drop" id="drop">
+          <input id="file" type="file" accept="image/*" hidden />
+          <span id="drop-text">Drop the sample photo here or <u>choose a file</u></span>
+        </label>
+      </section>
+
+      <section class="pp-card">
+        <h2><span class="pp-step">3</span> Colour &amp; clean-up</h2>
+        <label class="pp-check"><input id="o-exp" type="checkbox" checked /> Brighten so the background is white</label>
+        <label class="pp-check"><input id="o-wb" type="checkbox" checked /> Remove colour cast of the background</label>
+        <label class="pp-slider">Colour-cast removal (%) <output id="v-wbs">50</output><input id="o-wbs" type="range" min="0" max="100" step="5" value="50" /></label>
+        <label class="pp-slider">Brightness <output id="v-bri">0</output><input id="o-bri" type="range" min="-40" max="40" value="0" /></label>
+        <label class="pp-slider">Contrast <output id="v-con">0</output><input id="o-con" type="range" min="-40" max="40" value="0" /></label>
+        <label class="pp-slider">Saturation <output id="v-sat">0</output><input id="o-sat" type="range" min="-50" max="50" value="0" /></label>
+        <label class="pp-slider">Sharpen <output id="v-shp">0.6</output><input id="o-shp" type="range" min="0" max="1.5" step="0.1" value="0.6" /></label>
+        <label class="pp-check"><input id="o-cut" type="checkbox" checked /> Remove background around the sample</label>
+        <label class="pp-slider">Background tolerance <output id="v-tol">50</output><input id="o-tol" type="range" min="10" max="200" value="50" /></label>
+      </section>
+
+      <section class="pp-card">
+        <h2><span class="pp-step">4</span> Full-length texture</h2>
+        <label class="pp-field">How to extend the sample to full height
+          <select id="o-mode">
+            <option value="blend">Repeat with soft blend (most panels)</option>
+            <option value="mirror">Mirror (no seams; can look wavy)</option>
+          </select>
+        </label>
+        <label class="pp-slider">Stretch texture lengthwise <output id="v-str">1.5</output><input id="o-str" type="range" min="1" max="4" step="0.1" value="1.5" /></label>
+        <p class="pp-hint">The sample is only a few cm tall, so it is repeated many times. Stretching (e.g. 2×) means fewer repeats; it suits wood grain and fluted profiles.</p>
+        <p class="pp-hint">Walls use the true panel width, so the number of ridges per metre matches the product.</p>
+      </section>
+
+      <div class="pp-actions">
+        <button id="btn-make" class="pp-btn pp-btn-primary" disabled>Make images</button>
+        <button id="btn-zip" class="pp-btn" disabled>Download all (.zip)</button>
+        <div id="status" class="pp-status" role="status"></div>
+      </div>
+    </aside>
+
+    <main class="pp-main">
+      <div class="pp-editors">
+        <section class="pp-panel">
+          <div class="pp-panel-head">
+            <h3>Corners of the sample</h3>
+            <div class="pp-panel-tools">
+              <button id="btn-auto" class="pp-btn pp-btn-sm" disabled>Auto-detect</button>
+            </div>
+          </div>
+          <p class="pp-hint">Drag the 4 dots onto the outer corners of the sample, including the cut edge. The photo is straightened from these.</p>
+          <div class="pp-stage"><canvas id="cv-corners" width="640" height="420"></canvas><div class="pp-empty" id="empty-corners">No photo yet</div></div>
+        </section>
+        <section class="pp-panel">
+          <div class="pp-panel-head"><h3>Texture area</h3><span class="pp-chip" id="face-info"></span></div>
+          <p class="pp-hint">Drag the lines. <b>Left/right</b> = one panel width. <b>Top/bottom</b> = clean face only. Put the <b>bottom</b> line where the cut edge starts — HERO stands the part below it up as the panel's thickness.</p>
+          <div class="pp-stage"><canvas id="cv-guides" width="640" height="420"></canvas><div class="pp-empty" id="empty-guides">Straightened sample appears here</div></div>
+        </section>
+      </div>
+
+      <section class="pp-results">
+        <div class="pp-panel-head"><h3>Results (2048 × 2048 JPG)</h3><span class="pp-chip" id="colour-info"></span></div>
+        <div class="pp-grid4" id="results">
+          <figure data-key="HERO"><div class="pp-thumb"></div><figcaption>HERO <a class="pp-dl" hidden>Download</a></figcaption></figure>
+          <figure data-key="PR"><div class="pp-thumb"></div><figcaption>PR <a class="pp-dl" hidden>Download</a></figcaption></figure>
+          <figure data-key="DIM"><div class="pp-thumb"></div><figcaption>DIM <a class="pp-dl" hidden>Download</a></figcaption></figure>
+          <figure data-key="LIFESTYLE"><div class="pp-thumb"></div><figcaption>LIFESTYLE <a class="pp-dl" hidden>Download</a></figcaption></figure>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="render.js"></script>
+  <script src="panelpdp.js"></script>
+</body>
+</html>

@@ -18,6 +18,17 @@ Based on *Human Scale Reference* by Vinay Varghese (`vinayvarghese-livspace/3d-p
 
 **Install (each PC):** download `dist/truescale.zip`, extract it, and run `Setup TrueScale.bat`.
 
+### PanelPDP (`panelpdp/`)
+Turns one vendor photo of a wall-panel sample plus its sheet row (SKU, width, height, thickness) into the four product-page images, each 2048 × 2048 JPG:
+
+- **HERO**: the sample lying at an angle on a light studio background, with the cut edge standing up as the panel's thickness.
+- **PR**: the straightened, colour-corrected sample on white.
+- **DIM**: the fixed bedroom with the panel on the wall at true width, plus one full-length panel with width, height and depth labels.
+- **LIFESTYLE**: the fixed living room (TV wall) with the panel on the wall at true width.
+
+**Download all** saves `<SKU>.zip`. Everything runs in the browser. Nothing is uploaded and there is no helper to install.
+The room templates (`panelpdp/templates/`) were made from the approved Fiora 04 images. Each has a wall mask, a light/shadow map and the wall's real scale (bedroom 0.67 px/mm, living room 0.44 px/mm). The panel is tiled across the wall from the real photo, so ridge count and texture match the product.
+
 ## Rules for this repo
 
 This repo is public (required for free GitHub Pages). **Never commit tokens, passwords or allowed-user lists.** `.gitignore` blocks the bridge's token file and job folder.

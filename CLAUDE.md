@@ -43,6 +43,7 @@ tools/                      build scripts (e.g. build_truescale_zip.py)
 | Tool | Folder | Port | Status |
 |---|---|---|---|
 | TrueScale | truescale/ | 5185 | v1.1 live. Based on Vinay Varghese's Human Scale Reference. |
+| PanelPDP | panelpdp/ | — (no helper yet; reserve 5186 for the Answerly step) | v0.1 beta. Browser-only. Room templates in panelpdp/templates/ (mask + light map + px/mm in panelpdp.js). |
 
 ## Planned
 - Google sign-in for approved @livspace.com users, verified by the bridge (needs an OAuth Client ID
