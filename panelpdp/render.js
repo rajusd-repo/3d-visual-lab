@@ -324,25 +324,43 @@
   // tpl = { base, mask, shade (Image), pxPerMm, floorY, width, height }
   PDP.renderWall = function (tile, tpl, widthMm, mode, seedText, stretch) {
     const W = tpl.width, H = tpl.height;
-    const cw = widthMm * tpl.pxPerMm;
-    const th = tile.height * (cw / tile.width) * (stretch || 1);
-    const colH = Math.ceil(tpl.floorY + th * 2 + 4);
-    const col = PDP.column(tile, Math.max(2, Math.round(cw)), colH, mode, stretch);
-    const wall = canvas(W, H), wx = ctx2d(wall);
-    wx.imageSmoothingQuality = 'high';
     const rand = rng(hashStr(seedText || 'x'));
-    const start = -rand() * cw;
-    for (let i = 0; start + i * cw < W; i++) {
-      const xa = Math.round(start + i * cw), xb = Math.round(start + (i + 1) * cw);
-      const off = Math.round(rand() * th * 2); // different vertical start per panel → less visible repetition
-      wx.drawImage(col, 0, off, col.width, tpl.floorY, xa, 0, xb - xa, tpl.floorY);
+    // Lay panels side by side on a flat wall (canvas `flat`, px per mm = s, floor at y = floorPx).
+    function layPanels(flatW, flatH, s, floorPx, randomStart) {
+      const cw = widthMm * s, th = tile.height * (cw / tile.width) * (stretch || 1);
+      const col = PDP.column(tile, Math.max(2, Math.round(cw)), Math.ceil(floorPx + th * 2 + 4), mode, stretch);
+      const flat = canvas(flatW, flatH), fx = ctx2d(flat);
+      fx.imageSmoothingQuality = 'high';
+      const start = randomStart ? -rand() * cw : 0;
+      for (let i = 0; start + i * cw < flatW; i++) {
+        const xa = Math.round(start + i * cw), xb = Math.round(start + (i + 1) * cw);
+        const off = Math.round(rand() * th * 2); // different vertical start per panel → less visible repetition
+        fx.drawImage(col, 0, off, col.width, floorPx, xa, 0, xb - xa, floorPx);
+      }
+      return flat;
     }
+    let wall;
+    if (tpl.plane) {
+      // Angled wall: build it flat in millimetres, then project it into the photo (perspective).
+      const p = tpl.plane, s = p.pxPerMm;
+      const Umm = Math.max(...p.mm.map((q) => q[0])), Hmm = Math.max(...p.mm.map((q) => q[1]));
+      const flat = layPanels(Math.ceil(Umm * s) + 2, Math.ceil(Hmm * s) + 2, s, Math.ceil(Hmm * s) + 2, false);
+      const src = ctx2d(flat).getImageData(0, 0, flat.width, flat.height);
+      wall = canvas(W, H);
+      const dst = ctx2d(wall).createImageData(W, H);
+      const imgPts = p.img.map(([x, y]) => ({ x, y })), flatPts = p.mm.map(([u, v]) => ({ x: u * s, y: (Hmm - v) * s }));
+      warpInto(src, dst, homography(imgPts, flatPts));
+      ctx2d(wall).putImageData(dst, 0, 0);
+    } else {
+      wall = layPanels(W, H, tpl.pxPerMm, tpl.floorY, true);
+    }
+    const wx = ctx2d(wall);
     // Composite: out = base*(1-a) + panel*light*a
     const read = (im) => { const c = canvas(W, H); ctx2d(c).drawImage(im, 0, 0, W, H); return ctx2d(c).getImageData(0, 0, W, H).data; };
     const B = read(tpl.base), M = read(tpl.mask), S = read(tpl.shade);
     const out = ctx2d(wall).getImageData(0, 0, W, H), P = out.data;
     for (let i = 0; i < P.length; i += 4) {
-      const a = M[i] / 255;
+      const a = M[i] / 255 * (P[i + 3] / 255);
       if (a <= 0) { P[i] = B[i]; P[i + 1] = B[i + 1]; P[i + 2] = B[i + 2]; P[i + 3] = 255; continue; }
       const r = P[i] * S[i] / 127.5, g = P[i + 1] * S[i + 1] / 127.5, b = P[i + 2] * S[i + 2] / 127.5;
       P[i] = B[i] + (Math.min(255, r) - B[i]) * a;

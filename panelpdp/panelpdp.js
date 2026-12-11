@@ -1,5 +1,6 @@
 /* PanelPDP — page logic.
- * v0.2 (2026-12-11): DIM panel drawing now uses the true width : height ratio from the sheet.
+ * v0.2 (2026-12-11): rajusd's hand-made masks + new angled living room (wall drawn in perspective).
+ *   DIM panel drawing now uses the true width : height ratio from the sheet.
  *   AI finish through Answerly (own helper, port 5186), AI/Code switch, Regenerate,
  *   colour + ridge checks; room templates without old-wall leftovers.
  * v0.1 (2026-12-11): first version. Product details + vendor photo → HERO, PR, DIM, LIFESTYLE (2048 px JPG) → zip.
@@ -12,7 +13,10 @@
   // Room templates (made from the approved Fiora 04 images). pxPerMm = real scale on the wall plane.
   const TEMPLATES = {
     bedroom: { name: 'bedroom', width: 1444, height: 2048, floorY: 1700, pxPerMm: 0.67 },
-    living: { name: 'living', width: 2048, height: 2048, floorY: 1605, pxPerMm: 0.44 },
+    // Angled living room (rajusd's template, 2026-12-11): wall plane 3300 × 2750 mm, found from the 75" (16:9) TV.
+    // img = wall corners in the photo (left-top, left-floor, right-top, right-floor); mm = same corners on the wall.
+    living: { name: 'living', width: 2048, height: 2048, pxPerMm: 0.45,
+      plane: { img: [[678, 406.9], [678, 1508.4], [2047, 119.1], [2047, 1696.3]], mm: [[0, 2750], [0, 0], [3300, 2750], [3300, 0]], pxPerMm: 0.6 } },
   };
   const JPG_QUALITY = 0.93;
 
