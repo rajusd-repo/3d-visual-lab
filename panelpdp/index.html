@@ -76,6 +76,12 @@
           <label class="pp-field">Size<select id="o-size"><option>1K</option><option selected>2K</option><option>4K</option></select></label>
           <label class="pp-field" id="quality-wrap" hidden>Quality<select id="o-quality"></select></label>
         </div>
+        <label class="pp-field" style="margin-top:8px">Room images (DIM + LIFESTYLE)
+          <select id="o-rooms">
+            <option value="truescale">True scale: AI panel face on the wall (recommended)</option>
+            <option value="ai">AI redraws the room (looks natural, flute size can be wrong)</option>
+          </select>
+        </label>
         <button type="button" id="btn-prompts" class="pp-btn pp-btn-sm" style="margin-top:10px">Edit prompts</button>
         <p class="pp-hint">The code images are made first. AI then makes each one realistic while the tool checks that colour and ridge positions stay the same. You can switch every image between <b>AI</b> and <b>Code</b> and regenerate it with another model.</p>
       </section>

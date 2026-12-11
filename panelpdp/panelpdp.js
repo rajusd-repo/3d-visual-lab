@@ -1,5 +1,6 @@
 /* PanelPDP — page logic.
- * v0.3 (2026-12-11): sections-per-panel field; prompt numbers filled in; AI panel face = texture for drawing + rooms;
+ * v0.3 (2026-12-11): rooms default to TRUE SCALE (code wall textured with the AI panel face); AI room redraw optional.
+ *   sections-per-panel field; prompt numbers filled in; AI panel face = texture for drawing + rooms;
  *   ridge check compares spacing; LIFESTYLE always uses the AI DIM when there is one.
  *   AI chain like rajusd's offline flow: PR → full panel → DIM → LIFESTYLE (HERO alongside).
  *   PR AI job = rajusd's prompt + vendor photo; PR check compares proportions + colour.
@@ -339,16 +340,24 @@
       $('colour-info').textContent = `Panel colour from the photo: RGB ${t.join(', ')}`;
       if ($('o-ai').checked) {
         if (!aiReady()) { setStatus('Code images are ready. Connect Answerly (top-right) to finish them with AI.', true); return; }
-        setStatus('Code images ready. AI chain: PR → full panel → DIM → LIFESTYLE (HERO alongside). Usually 3–6 minutes…');
+        setStatus('Code images ready. AI chain: PR → panel face → rooms (HERO alongside). Usually 2–6 minutes…');
         state.outputs.DIM.status = 'Waiting for PR and the full panel…'; state.outputs.LIFESTYLE.status = 'Waiting for DIM…';
         renderCard('DIM'); renderCard('LIFESTYLE');
         const hero = runAI('HERO');
         await runAI('PR');
         await runPanel();
-        await runAI('DIM');
-        await runAI('LIFESTYLE');
+        if ($('o-rooms').value === 'ai') {
+          await runAI('DIM');
+          await runAI('LIFESTYLE');
+        } else {
+          // AI models do not keep a dense repeat at the right size, so the rooms stay code-made at true scale,
+          // textured with the AI panel face and lit by the room's own light. "Regenerate" still gives an AI version.
+          for (const k of ['DIM', 'LIFESTYLE']) { const o2 = state.outputs[k]; o2.use = 'code'; o2.status = state.aiPanel ? 'True scale, textured with the AI panel face' : o2.status; renderCard(k); }
+        }
         await hero;
-        const failed = KEYS.filter((k) => !state.outputs[k] || !state.outputs[k].ai);
+        const aiKeys = $('o-rooms').value === 'ai' ? KEYS : ['HERO', 'PR'];
+        const failed = aiKeys.filter((k) => !state.outputs[k] || !state.outputs[k].ai);
+        if ($('o-rooms').value !== 'ai' && !state.aiPanel) failed.push('panel face');
         setStatus(failed.length ? `Done. AI did not finish for ${failed.join(', ')}; the code version is used there.` : 'Done. Check each image (AI / Code), then download.');
       } else setStatus('Done (code only). Check each image, then download.');
     } catch (err) {
@@ -418,7 +427,19 @@
       dim.code = await version(PDP.renderDim(face, null, TEMPLATES.bedroom, d, 'blend', seed, 1));
       if (life) { URL.revokeObjectURL(life.code.url); life.code = await version(PDP.renderLifestyle(face, TEMPLATES.living, d, 'blend', seed, 1)); renderCard('LIFESTYLE'); }
       dim.status = `Panel face ready (${model}) — used for the drawing and both rooms`;
-    } catch (err) { dim.status = `Panel face failed: ${err.message} — the photo texture is used`; }
+    } catch (err) {
+      dim.status = `Panel face failed: ${err.message}`;
+      const pr = state.outputs.PR;
+      if (pr && pr.ai) { // fall back to the face of the AI PR image (without its top and the cut edge)
+        const prod = PDP.cropToProduct(pr.ai.canvas), t = Math.round(prod.height * 0.06), b = Math.round(prod.height * 0.12);
+        const face = PDP.canvas(prod.width, prod.height - t - b); face.getContext('2d').drawImage(prod, 0, t, prod.width, face.height, 0, 0, prod.width, face.height);
+        state.aiPanel = { canvas: face, blob: await toBlob(face, 0.95) };
+        const { d, seed } = state.render;
+        URL.revokeObjectURL(dim.code.url); dim.code = await version(PDP.renderDim(face, null, TEMPLATES.bedroom, d, 'blend', seed, 1));
+        if (life) { URL.revokeObjectURL(life.code.url); life.code = await version(PDP.renderLifestyle(face, TEMPLATES.living, d, 'blend', seed, 1)); renderCard('LIFESTYLE'); }
+        dim.status += ' — used the face of the AI PR instead';
+      } else dim.status += ' — the photo texture is used';
+    }
     renderCard('DIM');
   }
 
