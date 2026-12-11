@@ -13,8 +13,12 @@
 
   // Room templates (made from the approved Fiora 04 images). pxPerMm = real scale on the wall plane.
   const TEMPLATES = {
-    bedroom: { name: 'bedroom', width: 1444, height: 2048, floorY: 1700, pxPerMm: 0.67 },
+    // Bedroom scale fixed 2026-12-11 from 6 objects (median 0.76 px/mm): nightstand 500 mm high / 705 mm wide,
+    // carafe 238 mm, pendant shade 270 mm, top book 317 mm, headboard top 1217 mm above the floor.
+    bedroom: { name: 'bedroom', width: 1444, height: 2048, floorY: 1700, pxPerMm: 0.76 },
     // Angled living room (rajusd's template, 2026-12-11): wall plane 3300 × 2750 mm, found from the 75" (16:9) TV.
+    // Cross-checked: existing slats 40 mm apart (standard acoustic slat panel), console top 595 mm, TV centre 1357 mm,
+    // camera eye height 1087 mm — all normal for a real room.
     // img = wall corners in the photo (left-top, left-floor, right-top, right-floor); mm = same corners on the wall.
     living: { name: 'living', width: 2048, height: 2048, pxPerMm: 0.45,
       plane: { img: [[678, 406.9], [678, 1508.4], [2047, 119.1], [2047, 1696.3]], mm: [[0, 2750], [0, 0], [3300, 2750], [3300, 0]], pxPerMm: 0.6 } },
