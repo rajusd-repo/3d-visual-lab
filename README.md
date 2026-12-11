@@ -28,7 +28,7 @@ How it works:
 
 **AI setup (each PC, once):** download `dist/panelpdp.zip`, extract it and run `Setup PanelPDP.bat`. This installs a small local helper on port `5186` (folder `D:\panelpdp`, link `panelpdp-bridge://`), separate from TrueScale. Then paste your Answerly session in the page (Answerly chip, top-right). The token stays in the helper only.
 
-The room templates (`panelpdp/templates/`) use rajusd's hand-made wall masks. The bedroom is the approved Fiora 04 DIM room, seen straight-on at 0.67 px/mm. The living room is an angled view: the wall is drawn in perspective, as a 3300 × 2750 mm plane worked out from the 75" (16:9) TV. Each template also has a light/shadow map taken from the original render.
+The room templates (`panelpdp/templates/`) use rajusd's hand-made wall masks. The bedroom is the approved Fiora 04 DIM room, seen straight-on at 0.76 px/mm (fixed from the nightstand, carafe, pendant, book and headboard sizes). The living room is an angled view: the wall is drawn in perspective, as a 3300 × 2750 mm plane worked out from the 75" (16:9) TV. Each template also has a light/shadow map taken from the original render.
 
 Rebuild the installer after changing anything in `panelpdp/`: `python3 tools/build_panelpdp_zip.py`.
 
