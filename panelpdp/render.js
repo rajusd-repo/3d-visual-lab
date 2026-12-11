@@ -463,7 +463,8 @@
   }
 
   // DIM: bedroom on the left, one full panel with dimensions on the right.
-  PDP.renderDim = function (tile, cap, tpl, dims, mode, seedText, stretch) {
+  // panelImg (optional): AI-made full-height panel; drawn at the true width:height size instead of the tiled photo.
+  PDP.renderDim = function (tile, cap, tpl, dims, mode, seedText, stretch, panelImg) {
     const c = canvas(OUT, OUT), cx = ctx2d(c);
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, OUT, OUT);
     const room = PDP.renderWall(tile, tpl, dims.width, mode, seedText, stretch);
@@ -479,11 +480,15 @@
     const x0 = Math.round(midX - pw / 2), x1 = x0 + pw;
     const top = Math.round((areaT + areaB) / 2 - ph / 2), bottom = top + ph;
     let capH = 0;
-    if (cap) capH = Math.min(Math.round(cap.height * pw / cap.width), Math.round(ph * 0.25));
-    const body = PDP.column(tile, pw, Math.max(1, ph - capH), mode, stretch);
     cx.imageSmoothingQuality = 'high';
-    if (cap) cx.drawImage(cap, x0, top, pw, capH);
-    cx.drawImage(body, x0, top + capH);
+    if (panelImg) {
+      cx.drawImage(panelImg, x0, top, pw, ph);
+    } else {
+      if (cap) capH = Math.min(Math.round(cap.height * pw / cap.width), Math.round(ph * 0.25));
+      const body = PDP.column(tile, pw, Math.max(1, ph - capH), mode, stretch);
+      if (cap) cx.drawImage(cap, x0, top, pw, capH);
+      cx.drawImage(body, x0, top + capH);
+    }
     // subtle edge so a light panel still reads on white
     cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + capH + 0.75, pw - 1.5, ph - capH - 1.5);
     // dimension lines
@@ -592,6 +597,19 @@
     if (!A || !B) return null;
     const shape = Math.round(Math.min(A.ratio, B.ratio) / Math.max(A.ratio, B.ratio) * 100) / 100;
     return { shape, colourDiff: Math.round(Math.hypot(A.col[0] - B.col[0], A.col[1] - B.col[1], A.col[2] - B.col[2])), codeColour: A.col.map(Math.round), aiColour: B.col.map(Math.round) };
+  };
+
+  // Cut the product out of an AI image on a white background (bounding box of non-white pixels).
+  PDP.cropToProduct = function (src) {
+    const w = src.width, h = src.height, d = ctx2d(src).getImageData(0, 0, w, h).data;
+    let x0 = w, x1 = -1, y0 = h, y1 = -1;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      const i = (y * w + x) * 4; if (d[i] + d[i + 1] + d[i + 2] >= 732) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return src;
+    const c = canvas(x1 - x0 + 2, y1 - y0 + 2); ctx2d(c).drawImage(src, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+    return c;
   };
 
   window.PDP = PDP;

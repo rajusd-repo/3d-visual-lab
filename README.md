@@ -23,7 +23,7 @@ Turns one vendor photo of a wall-panel sample plus its sheet row (SKU, width, he
 
 How it works:
 1. **Code (in the browser):** straightens and colour-fixes the sample, then builds an accurate layout for each image. In both rooms the real panel is tiled across the wall at its true width, so the ridge count and size are right.
-2. **AI (Answerly):** each layout is sent to Answerly with the sample photo and a prompt to make it photorealistic without changing the layout. Pick the model and size; every image can be switched between **AI** and **Code** and regenerated.
+2. **AI (Answerly), in rajusd's chain:** PR and HERO are made from the vendor photo. A full-height panel is made from PR, then DIM from PR + bedroom template + full panel + the true-size layout, then LIFESTYLE from the living-room template + the new DIM + the true-size layout. The DIM drawing uses the AI full panel at the sheet's true width:height, with arrows and numbers drawn by code. The prompts are rajusd's own, with fixed sizes replaced by the sheet values. Pick the model and size; every image can be switched between **AI** and **Code** and regenerated.
 3. **Checks:** the tool compares each AI result with the code layout (colour, and ridge positions on the walls; outline for PR). If a result fails a check, the code version stays selected until you choose the AI one.
 
 **AI setup (each PC, once):** download `dist/panelpdp.zip`, extract it and run `Setup PanelPDP.bat`. This installs a small local helper on port `5186` (folder `D:\panelpdp`, link `panelpdp-bridge://`), separate from TrueScale. Then paste your Answerly session in the page (Answerly chip, top-right). The token stays in the helper only.
