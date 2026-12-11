@@ -1,0 +1,6 @@
+# Never commit tokens or temporary job files
+**/bridge/answerly-token.json
+**/bridge/jobs-answerly/
+node_modules/
+.DS_Store
+Thumbs.db
