@@ -1,4 +1,6 @@
 /* PanelPDP — page logic.
+ * v0.2 (2026-12-11): AI finish through Answerly (own helper, port 5186), AI/Code switch, Regenerate,
+ *   colour + ridge checks; room templates without old-wall leftovers.
  * v0.1 (2026-12-11): first version. Product details + vendor photo → HERO, PR, DIM, LIFESTYLE (2048 px JPG) → zip.
  */
 (function () {
@@ -9,7 +11,7 @@
   // Room templates (made from the approved Fiora 04 images). pxPerMm = real scale on the wall plane.
   const TEMPLATES = {
     bedroom: { name: 'bedroom', width: 1444, height: 2048, floorY: 1700, pxPerMm: 0.67 },
-    living: { name: 'living', width: 2048, height: 2048, floorY: 1614, pxPerMm: 0.44 },
+    living: { name: 'living', width: 2048, height: 2048, floorY: 1605, pxPerMm: 0.44 },
   };
   const JPG_QUALITY = 0.93;
 
@@ -228,15 +230,63 @@
     el.textContent = d.width > 0 ? `Texture area ≈ ${Math.round(d.width)} × ${Math.round(pxH / pxW * d.width)} mm` : '';
   }
 
-  /* ---------- outputs ---------- */
+  /* ---------- outputs: each image has a code version and (optionally) an AI version ---------- */
+  const KEYS = ['HERO', 'PR', 'DIM', 'LIFESTYLE'];
+  const ai = { health: null, models: [], quality: {} };
+
+  function buildCards() {
+    const box = $('results'); box.innerHTML = '';
+    for (const key of KEYS) {
+      const f = document.createElement('figure'); f.dataset.key = key;
+      f.innerHTML = `<div class="pp-thumb"></div>
+        <figcaption><span>${key}</span><a class="pp-dl" hidden>Download</a></figcaption>
+        <div class="pp-card-tools" hidden>
+          <span class="pp-seg"><button type="button" data-use="ai">AI</button><button type="button" data-use="code">Code</button></span>
+          <select class="pp-mini" title="Model for Regenerate"></select>
+          <button type="button" class="pp-btn pp-btn-sm" data-regen>Regenerate</button>
+        </div>
+        <div class="pp-checks"></div><div class="pp-ai-status"></div>`;
+      f.querySelectorAll('[data-use]').forEach((btn) => btn.addEventListener('click', () => { const o = state.outputs[key]; if (!o || (btn.dataset.use === 'ai' && !o.ai)) return; o.use = btn.dataset.use; renderCard(key); }));
+      f.querySelector('[data-regen]').addEventListener('click', () => runAI(key, f.querySelector('.pp-mini').value));
+      box.appendChild(f);
+    }
+    fillModelSelects();
+  }
+  const card = (key) => document.querySelector(`#results figure[data-key="${key}"]`);
+
+  function renderCard(key) {
+    const f = card(key), o = state.outputs[key];
+    const thumb = f.querySelector('.pp-thumb'), dl = f.querySelector('.pp-dl'), tools = f.querySelector('.pp-card-tools');
+    thumb.classList.toggle('pp-busy', !!(o && o.busy));
+    f.querySelector('.pp-ai-status').textContent = (o && o.status) || '';
+    const checks = f.querySelector('.pp-checks'); checks.innerHTML = '';
+    if (!o) { thumb.innerHTML = ''; dl.hidden = true; tools.hidden = true; return; }
+    const v = o.use === 'ai' && o.ai ? o.ai : o.code;
+    if (thumb.dataset.url !== v.url) {
+      const im = new Image(); im.src = v.url; im.alt = key; im.addEventListener('click', () => zoom(v.url));
+      thumb.replaceChildren(im); thumb.dataset.url = v.url;
+    }
+    dl.href = v.url; dl.download = `${safeName(dims().sku)}_${key}.jpg`; dl.hidden = false;
+    tools.hidden = false;
+    f.querySelectorAll('[data-use]').forEach((b) => { b.classList.toggle('on', b.dataset.use === (o.use === 'ai' && o.ai ? 'ai' : 'code')); b.disabled = b.dataset.use === 'ai' && !o.ai; });
+    f.querySelector('[data-regen]').disabled = !!o.busy || !aiReady();
+    if (o.ai && o.ai.check) for (const [ok, text] of o.ai.check) {
+      const s = document.createElement('span'); s.className = ok ? 'pp-badge-ok' : 'pp-badge-warn'; s.textContent = text; checks.appendChild(s);
+    }
+  }
+
   function clearOutputs() {
-    for (const k of Object.keys(state.outputs)) URL.revokeObjectURL(state.outputs[k].url);
+    for (const k of Object.keys(state.outputs)) {
+      const o = state.outputs[k]; if (o.abort) o.abort.abort();
+      URL.revokeObjectURL(o.code.url); if (o.ai) URL.revokeObjectURL(o.ai.url);
+    }
     state.outputs = {};
-    document.querySelectorAll('#results figure').forEach((f) => { f.querySelector('.pp-thumb').innerHTML = ''; f.querySelector('.pp-dl').hidden = true; });
+    KEYS.forEach((k) => { const t = card(k).querySelector('.pp-thumb'); t.dataset.url = ''; renderCard(k); });
     $('colour-info').textContent = '';
     refreshButtons();
   }
-  const toBlob = (c) => new Promise((res) => c.toBlob(res, 'image/jpeg', JPG_QUALITY));
+  const toBlob = (c, q) => new Promise((res) => c.toBlob(res, 'image/jpeg', q || JPG_QUALITY));
+  async function version(canvas) { const blob = await toBlob(canvas); return { canvas, blob, url: URL.createObjectURL(blob) }; }
 
   async function makeImages() {
     if (!canMake()) return;
@@ -255,30 +305,169 @@
         ['LIFESTYLE', () => PDP.renderLifestyle(tile, TEMPLATES.living, d, o.mode, seed, o.stretch)],
       ];
       for (const [key, fn] of jobs) {
-        setStatus(`Making ${key}…`); await tick();
-        const c = fn();
-        const blob = await toBlob(c);
-        const url = URL.createObjectURL(blob);
-        state.outputs[key] = { blob, url };
-        const fig = document.querySelector(`#results figure[data-key="${key}"]`);
-        const im = new Image(); im.src = url; im.alt = key; im.addEventListener('click', () => zoom(url));
-        fig.querySelector('.pp-thumb').replaceChildren(im);
-        const a = fig.querySelector('.pp-dl'); a.href = url; a.download = `${safeName(d.sku)}_${key}.jpg`; a.hidden = false;
+        setStatus(`Making ${key} (code)…`); await tick();
+        state.outputs[key] = { code: await version(fn()), ai: null, use: 'code', status: '' };
+        renderCard(key);
       }
       const t = PDP.averageColour(tile);
-      $('colour-info').textContent = `Panel colour used: RGB ${t.join(', ')}`;
-      setStatus('Done. Check each image, then download.');
+      $('colour-info').textContent = `Panel colour from the photo: RGB ${t.join(', ')}`;
+      if ($('o-ai').checked) {
+        if (!aiReady()) { setStatus('Code images are ready. Connect Answerly (top-right) to finish them with AI.', true); return; }
+        setStatus('Code images ready. AI is working on all four (usually 30–90 s each)…');
+        await Promise.all(KEYS.map((k) => runAI(k)));
+        const failed = KEYS.filter((k) => !state.outputs[k] || !state.outputs[k].ai);
+        setStatus(failed.length ? `Done. AI did not finish for ${failed.join(', ')}; the code version is used there.` : 'Done. Check each image (AI / Code), then download.');
+      } else setStatus('Done (code only). Check each image, then download.');
     } catch (err) {
       console.error(err); setStatus('Something went wrong: ' + err.message, true);
     } finally { btn.disabled = !canMake(); refreshButtons(); }
   }
   $('btn-make').addEventListener('click', makeImages);
 
+  /* ---------- AI step ---------- */
+  function aiReady() { const h = ai.health; return !!(h && h.token && h.token.hasToken && !h.token.expired); }
+  function pickModel(key, override) {
+    if (override) return override;
+    const chosen = $('o-model').value; if (chosen) return chosen;
+    const ids = ai.models.map((m) => m.id);
+    return PanelAI.RECOMMENDED[key].find((id) => ids.includes(id)) || ids[0] || 'gemini-3.1-flash-image';
+  }
+  async function blobToCanvas(blob) {
+    const url = URL.createObjectURL(blob);
+    try { const im = await loadImage(url); const c = PDP.canvas(PDP.OUT, PDP.OUT); c.getContext('2d').drawImage(im, 0, 0, PDP.OUT, PDP.OUT); return c; }
+    finally { URL.revokeObjectURL(url); }
+  }
+
+  async function runAI(key, modelOverride) {
+    const o = state.outputs[key]; if (!o || o.busy || !aiReady()) return;
+    const model = pickModel(key, modelOverride);
+    const pr = state.outputs.PR.code.blob;
+    const images = key === 'PR'
+      ? [{ blob: o.code.blob, name: 'pr-code.jpg', label: 'real sample, straightened, on white (ground truth)' }]
+      : [{ blob: o.code.blob, name: key.toLowerCase() + '-layout.jpg', label: key === 'HERO' ? 'composition guide' : 'layout to keep' },
+         { blob: pr, name: 'sample.jpg', label: 'real sample straight-on (ground truth for material and profile)' }];
+    o.busy = true; o.abort = new AbortController(); o.status = `AI (${model}) starting…`; renderCard(key);
+    try {
+      const blob = await PanelAI.runJob({
+        prompt: PanelAI.getPrompt(key), images, model, size: $('o-size').value,
+        quality: ai.quality[model] ? $('o-quality').value : '', title: `PanelPDP — ${dims().sku} — ${key}`,
+      }, (p) => { o.status = `AI (${model}): ${p}`; renderCard(key); }, o.abort.signal);
+      if (state.outputs[key] !== o) return; // outputs were cleared meanwhile
+      let c = await blobToCanvas(blob);
+      if (key === 'DIM') {
+        // keep the drawing, arrows and numbers exactly as the code drew them
+        const w = TEMPLATES.bedroom.width;
+        c.getContext('2d').drawImage(o.code.canvas, w, 0, PDP.OUT - w, PDP.OUT, w, 0, PDP.OUT - w, PDP.OUT);
+      }
+      const check = [];
+      if (key === 'DIM' || key === 'LIFESTYLE') {
+        const r = PDP.compareWall(o.code.canvas, c, key === 'DIM' ? TEMPLATES.bedroom : TEMPLATES.living);
+        if (r) {
+          check.push([r.ridgeMatch >= 0.45, r.ridgeMatch >= 0.45 ? `Ridges match (${r.ridgeMatch})` : `Ridges changed? (${r.ridgeMatch})`]);
+          check.push([r.colourDiff <= 28, r.colourDiff <= 28 ? `Colour ok (Δ${r.colourDiff})` : `Colour shifted (Δ${r.colourDiff})`]);
+        }
+      } else if (key === 'PR') {
+        const r = PDP.compareSample(o.code.canvas, c);
+        if (r) {
+          check.push([r.outline >= 0.9, r.outline >= 0.9 ? `Outline same (${r.outline})` : `Outline changed (${r.outline})`]);
+          check.push([r.colourDiff <= 24, r.colourDiff <= 24 ? `Colour ok (Δ${r.colourDiff})` : `Colour shifted (Δ${r.colourDiff})`]);
+        }
+      }
+      if (o.ai) URL.revokeObjectURL(o.ai.url);
+      o.ai = await version(c); o.ai.check = check; o.ai.model = model;
+      const flagged = check.some(([ok]) => !ok);
+      // a result that fails a check is kept aside: the code version stays selected until you pick AI
+      o.use = flagged ? 'code' : 'ai';
+      o.status = flagged ? `AI (${model}) differs from the real panel — click AI to compare, or Regenerate` : `AI: ${model}`;
+    } catch (err) {
+      o.status = err.message === 'Cancelled' ? '' : `AI failed: ${err.message}`;
+    } finally { o.busy = false; o.abort = null; renderCard(key); refreshButtons(); }
+  }
+
+  /* ---------- Answerly connection UI ---------- */
+  function setChip(kind, text) { $('ai-dot').className = 'pp-dot ' + kind; $('ai-chip-text').textContent = text; }
+  async function refreshAI() {
+    const h = await PanelAI.health();
+    ai.health = h;
+    const st = $('ai-status');
+    if (!h) {
+      setChip('err', 'Answerly: helper offline'); st.textContent = 'The PanelPDP helper is not running on this PC.';
+      $('ai-offline').hidden = false; $('ai-token-form').hidden = true;
+    } else {
+      $('ai-offline').hidden = true; $('ai-token-form').hidden = false;
+      const old = PanelAI.cmpVersion(h.setupVersion, PanelAI.REQUIRED_SETUP_VERSION) < 0;
+      const tok = h.token || {};
+      if (tok.hasToken && !tok.expired) {
+        setChip(old ? 'warn' : 'ok', old ? 'Answerly: update helper' : 'Answerly ready');
+        st.textContent = `Connected · ${h.workspaceName || 'Answerly'} · token valid` + (old ? ` · helper v${h.setupVersion}, please re-run Setup (v${PanelAI.REQUIRED_SETUP_VERSION})` : '');
+        if (!ai.models.length) await loadModels();
+      } else {
+        setChip('warn', tok.hasToken ? 'Answerly: token expired' : 'Answerly: paste token');
+        st.textContent = tok.hasToken ? 'Token expired — paste a fresh session below.' : 'Helper connected — paste your Answerly session below.';
+      }
+    }
+    KEYS.forEach((k) => state.outputs[k] && renderCard(k));
+    return h;
+  }
+  async function loadModels() {
+    const data = await PanelAI.models();
+    ai.models = data.models || [];
+    ai.quality = {}; ai.models.forEach((m) => { if (m.quality && m.quality.length) ai.quality[m.id] = m.quality; });
+    const sel = $('o-model'), keep = sel.value;
+    sel.innerHTML = '<option value="">Recommended for each image</option>' + ai.models.map((m) => `<option value="${m.id}">${m.label || m.id}</option>`).join('');
+    sel.value = keep; fillModelSelects(); syncQuality();
+  }
+  function fillModelSelects() {
+    document.querySelectorAll('#results .pp-mini').forEach((s) => {
+      const key = s.closest('figure').dataset.key, rec = pickModel(key);
+      const list = ai.models.length ? ai.models : [{ id: rec, label: rec }];
+      s.innerHTML = list.map((m) => `<option value="${m.id}">${m.label || m.id}</option>`).join('');
+      s.value = rec;
+    });
+  }
+  function syncQuality() {
+    const m = $('o-model').value, q = ai.quality[m];
+    $('quality-wrap').hidden = !q;
+    if (q) $('o-quality').innerHTML = q.map((v) => `<option>${v}</option>`).join('');
+  }
+  $('o-model').addEventListener('change', () => { syncQuality(); fillModelSelects(); });
+
+  const openModal = (id) => { $(id).hidden = false; };
+  document.querySelectorAll('.pp-modal').forEach((m) => {
+    m.addEventListener('click', (e) => { if (e.target === m || e.target.hasAttribute('data-close')) m.hidden = true; });
+  });
+  $('ai-chip').addEventListener('click', async () => { openModal('modal-ai'); await refreshAI(); });
+  $('btn-connect').addEventListener('click', async () => {
+    const st = $('ai-status');
+    const h = await PanelAI.connect((t) => { st.textContent = t; });
+    if (!h) st.textContent = 'Still offline. First time? Download and run the setup above. If Chrome blocked local access: lock icon → Site settings → Local network access → Allow, then reload.';
+    await refreshAI();
+  });
+  $('open-session').addEventListener('click', (e) => { e.preventDefault(); window.open(PanelAI.SESSION_URL, '_blank', 'noopener'); });
+  $('ai-token-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { $('ai-status').textContent = 'Saving…'; await PanelAI.saveToken($('ai-token').value); $('ai-token').value = ''; const h = await refreshAI(); if (aiReady()) $('modal-ai').hidden = true; return h; }
+    catch (err) { $('ai-status').textContent = err.message; }
+  });
+  $('btn-clear-token').addEventListener('click', async () => { try { await PanelAI.clearToken(); } catch (_) { /* offline */ } await refreshAI(); });
+
+  // prompts editor
+  let promptKey = 'HERO';
+  function showPrompt(k) {
+    promptKey = k; $('prompt-text').value = PanelAI.getPrompt(k);
+    document.querySelectorAll('#prompt-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+  }
+  $('prompt-tabs').innerHTML = KEYS.map((k) => `<button type="button" data-k="${k}">${k}</button>`).join('');
+  document.querySelectorAll('#prompt-tabs button').forEach((b) => b.addEventListener('click', () => { PanelAI.setPrompt(promptKey, $('prompt-text').value); showPrompt(b.dataset.k); }));
+  $('btn-prompts').addEventListener('click', () => { showPrompt(promptKey); openModal('modal-prompts'); });
+  $('btn-prompt-save').addEventListener('click', () => { PanelAI.setPrompt(promptKey, $('prompt-text').value); $('modal-prompts').hidden = true; });
+  $('btn-prompt-reset').addEventListener('click', () => { PanelAI.setPrompt(promptKey, ''); showPrompt(promptKey); });
+
   $('btn-zip').addEventListener('click', async () => {
     if (typeof JSZip === 'undefined') { setStatus('The zip library did not load. Check the internet connection and reload.', true); return; }
     const name = safeName(dims().sku);
     const zip = new JSZip();
-    for (const k of ['HERO', 'PR', 'DIM', 'LIFESTYLE']) if (state.outputs[k]) zip.file(`${name}_${k}.jpg`, state.outputs[k].blob);
+    for (const k of KEYS) { const o = state.outputs[k]; if (o) zip.file(`${name}_${k}.jpg`, (o.use === 'ai' && o.ai ? o.ai : o.code).blob); }
     setStatus('Building zip…');
     const blob = await zip.generateAsync({ type: 'blob' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}.zip`;
@@ -293,8 +482,15 @@
     z.addEventListener('click', () => z.remove()); document.body.appendChild(z);
   }
 
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.pp-zoom').forEach((z) => z.remove()); });
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.pp-zoom').forEach((z) => z.remove());
+    document.querySelectorAll('.pp-modal').forEach((m) => { m.hidden = true; });
+  });
+  buildCards();
   refreshButtons();
+  refreshAI();
+  setInterval(() => { if (document.visibilityState === 'visible') refreshAI(); }, 20000);
   // for automated checks
-  window.PanelPDP = { state, processSample, makeImages, openFile };
+  window.PanelPDP = { state, processSample, makeImages, openFile, runAI, refreshAI, ai };
 })();

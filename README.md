@@ -19,15 +19,18 @@ Based on *Human Scale Reference* by Vinay Varghese (`vinayvarghese-livspace/3d-p
 **Install (each PC):** download `dist/truescale.zip`, extract it, and run `Setup TrueScale.bat`.
 
 ### PanelPDP (`panelpdp/`)
-Turns one vendor photo of a wall-panel sample plus its sheet row (SKU, width, height, thickness) into the four product-page images, each 2048 × 2048 JPG:
+Turns one vendor photo of a wall-panel sample plus its sheet row (SKU, width, height, thickness) into the four product-page images, each 2048 × 2048 JPG: **HERO**, **PR**, **DIM** (bedroom + labelled full panel) and **LIFESTYLE** (living room). **Download all** saves `<SKU>.zip`.
 
-- **HERO**: the sample lying at an angle on a light studio background, with the cut edge standing up as the panel's thickness.
-- **PR**: the straightened, colour-corrected sample on white.
-- **DIM**: the fixed bedroom with the panel on the wall at true width, plus one full-length panel with width, height and depth labels.
-- **LIFESTYLE**: the fixed living room (TV wall) with the panel on the wall at true width.
+How it works:
+1. **Code (in the browser):** straightens and colour-fixes the sample, then builds an accurate layout for each image. In both rooms the real panel is tiled across the wall at its true width, so the ridge count and size are right.
+2. **AI (Answerly):** each layout is sent to Answerly with the sample photo and a prompt to make it photorealistic without changing the layout. Pick the model and size; every image can be switched between **AI** and **Code** and regenerated.
+3. **Checks:** the tool compares each AI result with the code layout (colour, and ridge positions on the walls; outline for PR). If a result fails a check, the code version stays selected until you choose the AI one.
 
-**Download all** saves `<SKU>.zip`. Everything runs in the browser. Nothing is uploaded and there is no helper to install.
-The room templates (`panelpdp/templates/`) were made from the approved Fiora 04 images. Each has a wall mask, a light/shadow map and the wall's real scale (bedroom 0.67 px/mm, living room 0.44 px/mm). The panel is tiled across the wall from the real photo, so ridge count and texture match the product.
+**AI setup (each PC, once):** download `dist/panelpdp.zip`, extract it and run `Setup PanelPDP.bat`. This installs a small local helper on port `5186` (folder `D:\panelpdp`, link `panelpdp-bridge://`), separate from TrueScale. Then paste your Answerly session in the page (Answerly chip, top-right). The token stays in the helper only.
+
+The room templates (`panelpdp/templates/`) were made from the approved Fiora 04 images. Each has a wall mask, a light/shadow map and the wall's real scale (bedroom 0.67 px/mm, living room 0.44 px/mm).
+
+Rebuild the installer after changing anything in `panelpdp/`: `python3 tools/build_panelpdp_zip.py`.
 
 ## Rules for this repo
 

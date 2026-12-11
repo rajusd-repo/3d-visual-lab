@@ -501,5 +501,61 @@
     return n ? [r / n, g / n, b / n].map(Math.round) : [0, 0, 0];
   };
 
+  /* ---------- Checks: does the AI result still match the code version? ---------- */
+  const readPx = (src, w, h) => { const c = canvas(w, h); ctx2d(c).drawImage(src, 0, 0, w, h); return ctx2d(c).getImageData(0, 0, w, h).data; };
+
+  // Wall: same colour and same ridge positions (column brightness pattern) inside the wall mask.
+  PDP.compareWall = function (codeC, aiC, tpl) {
+    const W = tpl.width, H = tpl.height, S = 0.5; // work at half size
+    const w = Math.round(W * S), h = Math.round(H * S);
+    const M = readPx(tpl.mask, w, h);
+    const crop = (src) => { const c = canvas(w, h); ctx2d(c).drawImage(src, 0, 0, W, H, 0, 0, w, h); return ctx2d(c).getImageData(0, 0, w, h).data; };
+    const A = crop(codeC), B = crop(aiC);
+    const colA = new Float64Array(w), colB = new Float64Array(w), n = new Float64Array(w);
+    let sa = [0, 0, 0], sb = [0, 0, 0], N = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4; if (M[o] < 235) continue;
+      const la = A[o] * 0.3 + A[o + 1] * 0.59 + A[o + 2] * 0.11, lb = B[o] * 0.3 + B[o + 1] * 0.59 + B[o + 2] * 0.11;
+      colA[x] += la; colB[x] += lb; n[x]++;
+      for (let k = 0; k < 3; k++) { sa[k] += A[o + k]; sb[k] += B[o + k]; } N++;
+    }
+    if (N < 1000) return null;
+    sa = sa.map((v) => v / N); sb = sb.map((v) => v / N);
+    const colourDiff = Math.hypot(sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2]);
+    // high-pass the column profiles so lighting changes do not count, only the ridge pattern
+    const prof = (col) => {
+      const p = Array.from(col, (v, i) => (n[i] > 20 ? v / n[i] : NaN));
+      const out = new Float64Array(w).fill(NaN), r = Math.max(4, Math.round(tpl.pxPerMm * 60 * S));
+      for (let i = 0; i < w; i++) {
+        if (Number.isNaN(p[i])) continue;
+        let s = 0, c = 0; for (let k = -r; k <= r; k++) { const v = p[i + k]; if (v === v && v !== undefined) { s += v; c++; } }
+        out[i] = p[i] - s / c;
+      }
+      return out;
+    };
+    const pa = prof(colA), pb = prof(colB);
+    let best = -1;
+    for (let sh = -3; sh <= 3; sh++) {
+      let sxy = 0, sxx = 0, syy = 0;
+      for (let i = 0; i < w; i++) { const a = pa[i], b = pb[i + sh]; if (!(a === a) || !(b === b) || b === undefined) continue; sxy += a * b; sxx += a * a; syy += b * b; }
+      if (sxx > 0 && syy > 0) best = Math.max(best, sxy / Math.sqrt(sxx * syy));
+    }
+    return { colourDiff: Math.round(colourDiff), ridgeMatch: Math.round(best * 100) / 100, codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
+  };
+
+  // Sample on white (PR): same outline and same colour.
+  PDP.compareSample = function (codeC, aiC) {
+    const w = 512, h = 512, A = readPx(codeC, w, h), B = readPx(aiC, w, h);
+    let inter = 0, uni = 0, sa = [0, 0, 0], sb = [0, 0, 0], N = 0;
+    for (let i = 0; i < A.length; i += 4) {
+      const fa = A[i] + A[i + 1] + A[i + 2] < 720, fb = B[i] + B[i + 1] + B[i + 2] < 720;
+      if (fa && fb) inter++; if (fa || fb) uni++;
+      if (fa && fb) { for (let k = 0; k < 3; k++) { sa[k] += A[i + k]; sb[k] += B[i + k]; } N++; }
+    }
+    if (!N) return null;
+    sa = sa.map((v) => v / N); sb = sb.map((v) => v / N);
+    return { outline: Math.round(inter / uni * 100) / 100, colourDiff: Math.round(Math.hypot(sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2])), codeColour: sa.map(Math.round), aiColour: sb.map(Math.round) };
+  };
+
   window.PDP = PDP;
 })();
