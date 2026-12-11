@@ -1,6 +1,7 @@
 /* PanelPDP — Answerly (AI) step. Talks only to the local PanelPDP helper on port 5186,
  * which keeps the Answerly token. Exposes window.PanelAI.
- * v0.3 (2026-12-11): HERO uses rajusd's prompt + only the vendor photo; GPT Image 2.5 Sunburst recommended.
+ * v0.3 (2026-12-11): rooms re-rendered whole from room + layout + sample (no pasted seams kept).
+ *   HERO uses rajusd's prompt + only the vendor photo; GPT Image 2.5 Sunburst recommended.
  * v0.2 (2026-12-11): first AI version — prompts, model list, parallel jobs, token handling.
  */
 (function () {
@@ -32,38 +33,55 @@ ${RULES_MATERIAL}
     // HERO: rajusd's prompt that works well in Answerly (2026-12-11), sent with ONE image = the vendor photo.
     HERO: `# UNIVERSAL GPT SUNBURST PROMPT – PREMIUM WALL PANEL E-COMMERCE HERO IMAGE\n\n### STANDARD OUTPUT: 2048 × 2048 PX | SQUARE 1:1\n\n## 1. PRIMARY REFERENCE – STRICT PRODUCT DESIGN LOCK\n\nUse the uploaded Primary Reference Image as the **ONLY source of truth for the wall panel product design.**\n\nCarefully analyze the entire product before generating the image.\n\nPreserve the exact original:\n\n- Product geometry and construction\n- Overall width, height and thickness proportions\n- Raised profiles, flutes, ribs and recessed grooves\n- Number and arrangement of all design sections\n- Groove widths, spacing and depth\n- Outer edges, side profiles and end details\n- Original material, colour and finish\n- Surface texture, grain, patterns and natural variations\n- Metallic, stone, wood, laminate or other finishes, if present\n\n**CRITICAL: The uploaded product must remain IDENTICAL to the reference.**\n\nDo not redesign, simplify, reinterpret, modernize or modify the original product.\n\nDo not add new design elements or remove existing details.\n\nDo not replace the original material with a different material.\n\n## 2. PRODUCT ACCURACY – ABSOLUTE PRIORITY\n\nRecreate the exact uploaded wall panel as a premium three-dimensional product.\n\nIdentify the actual construction from the reference image and preserve it accurately.\n\nRequirements:\n\n1. Maintain the original number of raised and recessed sections.\n2. Preserve the exact profile arrangement and relative proportions.\n3. Maintain the original surface pattern and texture scale.\n4. Preserve the original colour variations and material character.\n5. Retain every visible decorative detail, metallic element and structural division.\n6. Maintain realistic product thickness and edge construction wherever visible.\n7. Preserve the original depth difference between raised and recessed sections.\n8. Maintain clean, straight and accurately formed product boundaries.\n\n**Never assume all wall panels have the same profile or construction.**\n\nEvery newly uploaded reference must be analyzed independently.\n\n## 3. MATERIAL AND TEXTURE – EXACT REFERENCE MATCH\n\nThe original uploaded reference image determines the material and finish.\n\nPreserve the actual material visible in the reference, including:\n\n- Original base colour\n- Surface texture and grain\n- Natural patterns and colour variations\n- Matte, satin or glossy finish\n- Metallic or reflective details\n- Stone, marble, wood or other surface characteristics\n- Original pattern density and scale\n\nDo not invent additional gold flecks, metallic lines, wood grains, marble veins or decorative patterns.\n\nDo not change the original material colour.\n\nDo not exaggerate texture, glossiness, reflections or surface imperfections.\n\n**The generated product must look like the same physical product photographed professionally, not a newly designed product inspired by it.**\n\n## 4. HERO PRODUCT PRESENTATION – PREMIUM E-COMMERCE\n\nCreate a premium e-commerce hero product photograph featuring the exact uploaded wall panel.\n\nPosition the product on a clean, warm-neutral studio background.\n\nBackground requirements:\n- Soft beige / greige background\n- Subtle natural studio gradient\n- Minimal and premium appearance\n- Clean, uncluttered composition\n- No visible horizon or distracting elements\n\nProduct placement:\n\n- Place the product near the centre of the composition.\n- Position it at a subtle diagonal angle for an attractive three-dimensional presentation.\n- Use a slightly elevated camera angle to show the actual surface profile and product depth.\n- Keep the complete product visible.\n- Preserve its original proportions.\n- Ensure the important profile details remain clearly visible.\n- Allow sufficient negative space around the product.\n\nThe product should occupy approximately 60–70% of the image area.\n\nDo not crop the product or hide important design details.\n\n## 5. CAMERA AND REALISTIC 3D PRESENTATION\n\nUse a premium architectural product-photography setup.\n\nCamera:\n- Slightly elevated three-quarter view\n- Natural perspective\n- Professional product-photography lens appearance\n- Sharp focus across the important product surfaces\n- Realistic depth and proportions\n\nThe product must look like a physically manufactured wall panel placed in a professional photography studio.\n\nShow realistic thickness and depth only where supported by the reference.\n\nDo not convert the product into a flat graphic or artificial 2D illustration.\n\nDo not alter the original profile to create a more attractive camera angle.\n\n## 6. LIGHTING AND SHADOWS\n\nUse premium soft studio lighting.\n\nLighting requirements:\n\n- Large soft key light from the top-left\n- Gentle fill light for balanced surface visibility\n- Natural shadows inside recessed grooves\n- Realistic highlights on raised profiles\n- Subtle reflections on existing metallic surfaces\n- Soft contact shadow beneath the product\n- Natural shading that reveals the original three-dimensional geometry\n\nAvoid:\n- Harsh lighting\n- Overexposed surfaces\n- Excessive reflections\n- Artificial glow\n- Heavy black shadows\n- Unwanted warm or cool colour casts\n- Incorrect material reflections\n\nMaintain accurate original product colours under neutral professional lighting.\n\n## 7. COMPOSITION AND OUTPUT FORMAT\n\n**FINAL IMAGE SPECIFICATIONS**\n\n- Resolution: 2048 × 2048 pixels\n- Aspect ratio: 1:1 square\n- Style: Premium photorealistic 3D product photography\n- Background: Warm-neutral beige / greige studio\n- Product placement: Centred, slightly diagonal\n- Quality: Ultra-detailed, high-resolution finish\n\nThe final image must be suitable for a premium furniture and architectural products e-commerce catalogue.\n\nIf the image-generation tool cannot produce the exact resolution directly, resize the final image to 2048 × 2048 pixels using high-quality Lanczos resampling without cropping the product.\n\n## 8. STRICT EXCLUSIONS – DO NOT ADD\n\nDo not include:\n\n- Product redesign or modifications\n- Additional grooves or raised profiles\n- Missing or duplicated product sections\n- Different materials or colours\n- Invented decorative details\n- Multiple product copies\n- Room installations or interior scenes\n- Furniture or accessories\n- People or hands\n- Text or typography\n- Product dimensions or measurement arrows\n- Logos or watermarks\n- Borders or graphic overlays\n- Unrequested props\n\n## 9. FINAL MASTER INSTRUCTION\n\nUsing the uploaded Primary Reference Image, create ONE premium, photorealistic e-commerce HERO IMAGE of the EXACT SAME wall panel.\n\nThe original uploaded image is the master product reference.\n\n**DO NOT REDESIGN THE PRODUCT. DO NOT MODIFY ITS GEOMETRY. DO NOT CHANGE ITS MATERIAL OR FINISH.**\n\nOnly improve the product presentation through professional studio lighting, realistic three-dimensional rendering, a premium warm-neutral background and an attractive camera angle.\n\nMaintain complete product visibility and accurately reproduce every original design feature.\n\nThe final result must look like a professional high-end catalogue photograph of the exact physical wall panel shown in the uploaded reference.\n\n### CONSISTENCY RULE FOR ALL PRODUCTS\n\nApply this same photography style, composition, lighting quality, camera approach and output resolution to every newly uploaded wall panel reference.\n\nOnly the product itself should change according to the new reference image.\n\n**ONE REFERENCE IMAGE = ONE EXACT PRODUCT = ONE PREMIUM E-COMMERCE HERO IMAGE.**`,
 
-    DIM: `Make this interior image photorealistic without changing its layout.
-INPUT IMAGE 1 = the exact layout to keep. The left part is a bedroom whose back wall is covered with wall panels. The right part is a white area with one panel drawing, dimension arrows and text.
-INPUT IMAGE 2 = the real wall-panel sample, photographed straight-on. It is the ground truth for the material.
-Do:
-- Turn the wall panelling of image 1 into real 3D panels: every ridge and groove gets real depth, soft shadows in the grooves, highlights on the ridge edges, and the warm light falloff from the pendant lamp.
-- Keep the panel surface true to image 2: same colour and the same grain / veining / flake character.
-Do not:
-- Do not change the number, width, spacing or direction of the ridges and grooves on the wall. Every panel stays exactly where it is in image 1.
-- Do not move, add or remove anything: bed, pillows, bedding, headboard, nightstand, books, bowl, vase, pendant lamp and cord, floor.
-- Do not change the camera, crop, perspective or the room's lighting mood.
-- Keep the right-hand white area, the panel drawing, arrows and text exactly as they are.
-- No new text or logos.`,
+    // Rooms (v0.3): AI re-renders the whole image from 3 references (room, true-scale layout, sample).
+    DIM: `Create ONE photorealistic interior photograph (square 1:1) by RE-RENDERING THE WHOLE IMAGE from three references.
 
-    LIFESTYLE: `Make this living-room image photorealistic without changing its layout.
-INPUT IMAGE 1 = the exact layout to keep. The TV wall is covered with wall panels.
-INPUT IMAGE 2 = the real wall-panel sample, photographed straight-on. It is the ground truth for the material.
-Do:
-- Turn the wall panelling of image 1 into real 3D panels: every ridge and groove gets real depth, soft shadows in the grooves, highlights on the ridge edges, soft shadows under the TV and the floating console, and the warm glow from the ceiling cove light.
-- Keep the panel surface true to image 2: same colour and the same grain / veining / flake character.
-Do not:
-- Do not change the number, width, spacing or direction of the ridges and grooves on the wall. Every panel stays exactly where it is in image 1.
-- Do not move, add or remove anything: TV, console, books, candle, sofa, cushions, coffee table, rug, floor lamp, curtains, door, ceiling.
-- Do not change the camera, crop, perspective or the room's lighting mood.
-- No text or logos.`,
+INPUT IMAGE 1 — ROOM REFERENCE: the bedroom as it must look: camera, crop, perspective, furniture, objects, floor, ceiling and lighting mood. Its panelled wall shows an OLD panel that must be replaced.
+INPUT IMAGE 2 — PANEL LAYOUT: the same room with the NEW panel already placed at true size. It fixes where every panel, ridge and groove is, their widths, spacing and count, and the panel colour. It may contain seams, halos or flat-looking areas — do NOT copy those.
+INPUT IMAGE 3 — PRODUCT REFERENCE: the real panel sample photographed straight-on. It is the ONLY source of truth for the material and the profile.
+
+DO
+- Re-render every pixel so the result looks like ONE real photograph: consistent light, natural shadows and clean contact edges where the wall meets the headboard, bed, pillows, bedding, nightstand, books, bowl, glass carafe, pendant lamp and its cord. No halos, seams, patches, pasted-looking edges or leftovers of the old panel.
+- Build the panelled wall as real 3D panels with exactly the profile of image 3: real depth, soft shadows inside the grooves, highlights on the ridge edges, lit by the warm pendant lamp and the soft room light.
+- Ridge and groove positions, widths, count and spacing exactly as in image 2 (same size on the wall; panels shrink with perspective exactly as in image 2).
+- Material exactly as image 3: same colour, brightness and finish; same grain, veining, flakes or metallic strips. Do not invent new patterns.
+- Keep everything else identical to image 1: the headboard, bed, pillows, bedding, nightstand, books, bowl, glass carafe, pendant lamp and its cord, the floor, ceiling, windows and the camera.
+- The right-hand white area with the single panel drawing, arrows and text must stay exactly as in image 2.
+
+DO NOT
+- Do not redesign, simplify or modify the panel profile; do not add or remove ridges or grooves.
+- Do not move, add, remove or restyle any furniture or object; do not change the camera, crop or perspective.
+- No text, logos, watermarks or people.
+
+The final image must look like a professional interior photograph of the exact panel from image 3 installed in the room of image 1.`,
+
+    LIFESTYLE: `Create ONE photorealistic interior photograph (square 1:1) by RE-RENDERING THE WHOLE IMAGE from three references.
+
+INPUT IMAGE 1 — ROOM REFERENCE: the living room as it must look: camera, crop, perspective, furniture, objects, floor, ceiling and lighting mood. Its panelled wall shows an OLD panel that must be replaced.
+INPUT IMAGE 2 — PANEL LAYOUT: the same room with the NEW panel already placed at true size. It fixes where every panel, ridge and groove is, their widths, spacing and count, and the panel colour. It may contain seams, halos or flat-looking areas — do NOT copy those.
+INPUT IMAGE 3 — PRODUCT REFERENCE: the real panel sample photographed straight-on. It is the ONLY source of truth for the material and the profile.
+
+DO
+- Re-render every pixel so the result looks like ONE real photograph: consistent light, natural shadows and clean contact edges where the wall meets the TV, floating console, books, vase with dried flowers, candle, sofa, cushions, coffee table, rug and floor lamp. No halos, seams, patches, pasted-looking edges or leftovers of the old panel.
+- Build the panelled wall as real 3D panels with exactly the profile of image 3: real depth, soft shadows inside the grooves, highlights on the ridge edges, lit by the window light, the ceiling cove light and the floor lamp.
+- Ridge and groove positions, widths, count and spacing exactly as in image 2 (same size on the wall; panels shrink with perspective exactly as in image 2).
+- Material exactly as image 3: same colour, brightness and finish; same grain, veining, flakes or metallic strips. Do not invent new patterns.
+- Keep everything else identical to image 1: the TV, floating console, books, vase with dried flowers, candle, sofa, cushions, coffee table, rug and floor lamp, the floor, ceiling, windows and the camera.
+
+DO NOT
+- Do not redesign, simplify or modify the panel profile; do not add or remove ridges or grooves.
+- Do not move, add, remove or restyle any furniture or object; do not change the camera, crop or perspective.
+- No text, logos, watermarks or people.
+
+The final image must look like a professional interior photograph of the exact panel from image 3 installed in the room of image 1.`,
   };
 
   // Recommended model per image (used when that model is in the list).
   const RECOMMENDED = {
     PR: ['gemini-3-pro-image', 'gemini-3.1-flash-image'],
     HERO: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
-    DIM: ['gemini-3.1-flash-image', 'gemini-3-pro-image'],
-    LIFESTYLE: ['gemini-3.1-flash-image', 'gemini-3-pro-image'],
+    DIM: ['gemini-3-pro-image', 'openai/gpt-image-2.5-sunburst', 'gemini-3.1-flash-image'],
+    LIFESTYLE: ['gemini-3-pro-image', 'openai/gpt-image-2.5-sunburst', 'gemini-3.1-flash-image'],
   };
 
   function getPrompt(key) {

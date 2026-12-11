@@ -1,5 +1,6 @@
 /* PanelPDP — page logic.
- * v0.3 (2026-12-11): HERO AI job = rajusd's prompt + the uploaded vendor photo only (no code layout).
+ * v0.3 (2026-12-11): room AI jobs get 3 images (room, layout, sample) and re-render the whole picture.
+ *   HERO AI job = rajusd's prompt + the uploaded vendor photo only (no code layout).
  * v0.2 (2026-12-11): rajusd's hand-made masks + new angled living room (wall drawn in perspective).
  *   DIM panel drawing now uses the true width : height ratio from the sheet.
  *   AI finish through Answerly (own helper, port 5186), AI/Code switch, Regenerate,
@@ -349,6 +350,15 @@
     finally { URL.revokeObjectURL(url); }
   }
 
+  // The room as rendered (template photo). For DIM the right-hand drawing/labels come from the code version.
+  async function roomReference(key, o) {
+    const tpl = key === 'DIM' ? TEMPLATES.bedroom : TEMPLATES.living;
+    const c = PDP.canvas(PDP.OUT, PDP.OUT), cx = c.getContext('2d');
+    cx.drawImage(o.code.canvas, 0, 0);
+    cx.drawImage(tpl.base, 0, 0, tpl.width, tpl.height);
+    return toBlob(c);
+  }
+
   async function runAI(key, modelOverride) {
     const o = state.outputs[key]; if (!o || o.busy || !aiReady()) return;
     const model = pickModel(key, modelOverride);
@@ -356,8 +366,9 @@
     let images;
     if (key === 'PR') images = [{ blob: o.code.blob, name: 'pr-code.jpg', label: 'real sample, straightened, on white (ground truth)' }];
     else if (key === 'HERO') images = [{ blob: state.refFile || pr, name: (state.refFile && state.refFile.name) || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' }];
-    else images = [{ blob: o.code.blob, name: key.toLowerCase() + '-layout.jpg', label: 'layout to keep' },
-      { blob: pr, name: 'sample.jpg', label: 'real sample straight-on (ground truth for material and profile)' }];
+    else images = [{ blob: await roomReference(key, o), name: key.toLowerCase() + '-room.jpg', label: 'ROOM REFERENCE (room as it must look; old panel on the wall)' },
+      { blob: o.code.blob, name: key.toLowerCase() + '-layout.jpg', label: 'PANEL LAYOUT (new panel at true size and spacing)' },
+      { blob: state.refFile || pr, name: 'sample.jpg', label: 'PRODUCT REFERENCE (real panel sample, straight-on)' }];
     o.busy = true; o.abort = new AbortController(); o.status = `AI (${model}) starting…`; renderCard(key);
     try {
       const blob = await PanelAI.runJob({
