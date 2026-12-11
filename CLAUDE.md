@@ -1,0 +1,50 @@
+# 3D Visual Lab — guide for Claude
+
+## What this repo is
+A collection of small browser tools for Livspace's catalog visualization team, published free on
+GitHub Pages at https://rajusd-repo.github.io/3d-visual-lab/. Owner: rajusd-repo (not a full-time
+developer). Explain changes in plain, simple language, step by step, and avoid jargon.
+
+## Layout
+```
+index.html                  home page: one card per tool (add a card for every new tool)
+<tool-name>/                one folder per tool, e.g. truescale/
+  index.html                the tool's page
+  bridge/                   only if the tool needs a local helper (Node.js, no npm packages)
+shared/                     code reused by several tools (planned: Google sign-in, Sheet/Drive import)
+dist/<tool-name>.zip        installer zip for tools with a local helper
+tools/                      build scripts (e.g. build_truescale_zip.py)
+```
+
+## Rules for every tool
+- **The repo is public.** Never commit tokens, passwords, API keys, or allowed-user lists.
+  Google OAuth Client IDs are public and may be committed.
+- **Plain HTML/CSS/JS, no build step.** Pages must work when served straight from GitHub Pages.
+  Load any library from a pinned CDN version (esm.sh, jsdelivr or cdnjs).
+- **Local helpers (bridges):**
+  - Each tool gets its own port, install folder and link handler so tools never clash.
+    Ports in use: TrueScale = 5185. Pick the next free one (5186, 5187…) and record it here.
+  - `allowedOrigins` must list exact origins only: `https://rajusd-repo.github.io` and the
+    helper's own `http://127.0.0.1:<port>`. Never `null`, never wildcards like `*.github.io`.
+  - Secrets stay inside the helper (on Windows, lock files with icacls), never in browser storage.
+  - Scripts that free a port only stop that tool's own Node.js process.
+- Windows `.bat` files must be shipped with CRLF line endings (the zip build scripts handle this).
+- Keep a short changelog note at the top of a tool's bridge or main script when versions change,
+  and bump the setup version in both the page and the bridge together.
+
+## Before pushing
+- `node --check` every changed .js file.
+- For helpers: start the bridge and confirm with curl that the allowed origins get 200 and others
+  (`null`, `https://evil.github.io`) get 403.
+- Rebuild the tool's zip in `dist/` if anything the installer ships has changed.
+- Add or update the tool's card on the home page and its section in README.md.
+
+## Tools
+| Tool | Folder | Port | Status |
+|---|---|---|---|
+| TrueScale | truescale/ | 5185 | v1.1 live. Based on Vinay Varghese's Human Scale Reference. |
+
+## Planned
+- Google sign-in for approved @livspace.com users, verified by the bridge (needs an OAuth Client ID
+  from Google Cloud project "Human Ref Tools"; consent screen = Internal).
+- Import heights and Drive image links from a Google Sheet; optional write-back of results to Drive.
