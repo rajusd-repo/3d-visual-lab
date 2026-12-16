@@ -10,7 +10,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 src = root / "panelpdp"
 out = root / "dist" / "panelpdp.zip"
 files = [
-    "index.html", "panelpdp.css", "panelpdp.js", "render.js", "ai.js",
+    "index.html", "quick.html", "panelpdp.css", "panelpdp.js", "render.js", "ai.js",
     "Setup PanelPDP.bat",
     "bridge/answerly.js", "bridge/answerly-server.js", "bridge/config.js",
     "bridge/free-port.ps1", "bridge/start-answerly.bat",

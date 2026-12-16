@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="pp-header">
-    <div class="pp-brand"><a href="../" class="pp-home" title="All tools">3D Visual Lab</a><span>/</span><strong>PanelPDP</strong><span class="pp-badge">Beta · v0.2</span></div>
+    <div class="pp-brand"><a href="../" class="pp-home" title="All tools">3D Visual Lab</a><span>/</span><strong>PanelPDP</strong><span class="pp-badge">Beta · v0.4</span></div>
     <div class="pp-header-right">
       <span class="pp-header-note" id="privacy-note">Code steps run in your browser. AI steps send the images to Answerly.</span>
       <button type="button" class="pp-ai-chip" id="ai-chip" title="Answerly helper and token"><span class="pp-dot" id="ai-dot"></span><span id="ai-chip-text">Checking Answerly…</span></button>
@@ -53,16 +53,24 @@
       </section>
 
       <section class="pp-card">
-        <h2><span class="pp-step">4</span> Full-length texture</h2>
-        <label class="pp-field">How to extend the sample to full height
-          <select id="o-mode">
-            <option value="blend">Repeat with soft blend (most panels)</option>
-            <option value="mirror">Mirror (no seams; can look wavy)</option>
+        <h2><span class="pp-step">4</span> Panel shape</h2>
+        <p class="pp-hint" id="flute-info"></p>
+        <div class="pp-grid2">
+          <label class="pp-field">Flutes per panel<input id="o-flutes" type="number" min="0" max="200" step="1" placeholder="auto" /></label>
+          <label class="pp-field">Flute depth (mm)<input id="o-depth" type="number" min="0" max="40" step="0.5" placeholder="auto" /></label>
+        </div>
+        <label class="pp-field" style="margin-top:8px">Flute shape
+          <select id="o-shape">
+            <option value="round">Rounded ridges (scallop / fluted)</option>
+            <option value="halfround">Half-round with a small gap</option>
+            <option value="cove">Hollow (concave) flutes</option>
+            <option value="slat">Flat slats with grooves</option>
+            <option value="vgroove">Flat with V-grooves</option>
+            <option value="flat">Flat (no flutes)</option>
           </select>
         </label>
-        <label class="pp-slider">Stretch texture lengthwise <output id="v-str">1.5</output><input id="o-str" type="range" min="1" max="4" step="0.1" value="1.5" /></label>
-        <p class="pp-hint">The sample is only a few cm tall, so it is repeated many times. Stretching (e.g. 2×) means fewer repeats; it suits wood grain and fluted profiles.</p>
-        <p class="pp-hint">Walls use the true panel width, so the number of ridges per metre matches the product.</p>
+        <label class="pp-slider">Stretch grain lengthwise <output id="v-str">2.0</output><input id="o-str" type="range" min="1" max="4" step="0.1" value="2" /></label>
+        <p class="pp-hint">Flutes are counted from the photo; type a number to change it. Count, shape and depth are drawn by code at the true size and lit by each room's light, so the scale is always exact. Check the zoom circle on the DIM image.</p>
       </section>
 
       <section class="pp-card">
@@ -75,8 +83,14 @@
           <label class="pp-field">Size<select id="o-size"><option>1K</option><option selected>2K</option><option>4K</option></select></label>
           <label class="pp-field" id="quality-wrap" hidden>Quality<select id="o-quality"></select></label>
         </div>
+        <label class="pp-field" style="margin-top:8px">Room images (DIM + LIFESTYLE)
+          <select id="o-rooms">
+            <option value="lit">Lit by code at true scale, AI material (recommended)</option>
+            <option value="ai">AI redraws the room (experimental, flute size often wrong)</option>
+          </select>
+        </label>
         <button type="button" id="btn-prompts" class="pp-btn pp-btn-sm" style="margin-top:10px">Edit prompts</button>
-        <p class="pp-hint">The code images are made first. AI then makes each one realistic while the tool checks that colour and ridge positions stay the same. You can switch every image between <b>AI</b> and <b>Code</b> and regenerate it with another model.</p>
+        <p class="pp-hint">AI makes PR, HERO and the flat <b>material</b> (colour + grain, no flutes). The rooms and the panel drawing are then built by code from that material at the true size. You can switch PR and HERO between <b>AI</b> and <b>Code</b> and regenerate with another model.</p>
       </section>
 
       <div class="pp-actions">
