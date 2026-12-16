@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>PanelPDP quick — HERO + FRONT</title>
-<!-- TEMPORARY page (2026-12-16, rajusd): only the AI HERO and the AI FRONT (straight-on panel face) from one vendor photo.
+<title>PanelPDP quick — HERO + PR + FRONT</title>
+<!-- TEMPORARY page (2026-12-16, rajusd): only the AI HERO, the AI PR and the AI FRONT (straight-on panel face) from one vendor photo.
      Open it through the PanelPDP helper: http://127.0.0.1:5186/quick.html (it uses the helper's Answerly token). -->
 <style>
   body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f4f3f1; color: #222; }
@@ -22,7 +22,7 @@
   button.primary { background: #c2410c; color: #fff; } button:disabled { opacity: .5; cursor: default; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   #photo-prev { max-width: 100%; max-height: 180px; display: block; margin-top: 8px; border-radius: 6px; }
-  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
   .res img { width: 100%; border-radius: 8px; background: #eee; display: block; cursor: zoom-in; }
   .res .empty { aspect-ratio: 1; background: #eceae7; border-radius: 8px; display: grid; place-items: center; color: #888; }
   .st { font-size: 12px; color: #555; min-height: 18px; margin-top: 6px; }
@@ -33,7 +33,7 @@
 </style>
 </head>
 <body>
-<header><b>PanelPDP quick</b><small>HERO + FRONT only · temporary</small><span id="chip">Checking helper…</span></header>
+<header><b>PanelPDP quick</b><small>HERO + PR + FRONT · temporary</small><span id="chip">Checking helper…</span></header>
 <main>
   <aside>
     <div class="card">
@@ -48,11 +48,12 @@
       <label>Model</label><select id="model"></select>
       <label>Size</label><select id="size"><option>1K</option><option selected>2K</option><option>4K</option></select>
       <div class="row">
-        <button class="primary" id="go-both" disabled>Make HERO + FRONT</button>
+        <button class="primary" id="go-both" disabled>Make all three</button>
         <button id="go-hero" disabled>HERO only</button>
+        <button id="go-pr" disabled>PR only</button>
         <button id="go-front" disabled>FRONT only</button>
       </div>
-      <p class="hint">Each job usually takes 1–3 minutes. Both run at the same time.</p>
+      <p class="hint">"Make all three" runs HERO and PR at the same time, then FRONT from the finished PR (your offline flow). FRONT alone uses the PR if there is one, otherwise the vendor photo. Each job usually takes 1–3 minutes.</p>
     </div>
     <div class="card" id="token-card" hidden>
       <h2>Answerly token</h2>
@@ -63,6 +64,7 @@
     <div class="card">
       <h2>Prompts</h2>
       <details><summary>HERO prompt</summary><textarea id="p-hero"></textarea></details>
+      <details><summary>PR prompt (white background)</summary><textarea id="p-pr"></textarea></details>
       <details><summary>FRONT prompt (straight-on panel face)</summary><textarea id="p-front"></textarea></details>
       <div class="row"><button id="p-save">Save prompts</button><button id="p-reset">Reset to default</button></div>
       <p class="hint">{{WIDTH}} is replaced with the panel width.</p>
@@ -70,6 +72,7 @@
   </aside>
   <section class="results">
     <div class="card res"><h2>HERO</h2><div id="r-hero"><div class="empty">HERO appears here</div></div><div class="st" id="s-hero"></div><div class="row"><a id="d-hero" hidden><button>Download HERO</button></a></div></div>
+    <div class="card res"><h2>PR (white background)</h2><div id="r-pr"><div class="empty">PR appears here</div></div><div class="st" id="s-pr"></div><div class="row"><a id="d-pr" hidden><button>Download PR</button></a></div></div>
     <div class="card res"><h2>FRONT (panel face)</h2><div id="r-front"><div class="empty">FRONT appears here</div></div><div class="st" id="s-front"></div>
       <div class="row"><a id="d-front" hidden><button>Download FRONT</button></a></div>
       <div class="strip" id="strip-box" hidden><canvas id="strip"></canvas><p class="hint">Repeat check: the FRONT stacked 4 times, as it would run along a tall panel. A visible line between copies means the top and bottom do not match.</p></div>
@@ -83,17 +86,20 @@
   const $ = (id) => document.getElementById(id);
   const LS = 'panelpdp.quick.';
   const DEFAULT_FRONT = "# UNIVERSAL GPT SUNBURST PROMPT \u2013 STRAIGHT-ON PANEL FACE (SEAMLESS VERTICAL SECTION)\n\n## 1. PRIMARY REFERENCE \u2013 PRODUCT DESIGN LOCK\n\nUse the single uploaded Primary Reference Image as the ONLY source for the product design.\n\nCarefully analyze and preserve:\n\n- Original product geometry and construction\n- Exact material and surface finish\n- Original colour and colour variations\n- Surface texture, grain and patterns\n- Raised sections and recessed grooves\n- Original louver arrangement and spacing\n- Edge details and structural divisions\n- All visible design characteristics\n\nDo not introduce unrelated materials, colours or decorative details.\n\n## 2. REQUIRED VIEW \u2013 PANEL FACE FILLING THE WHOLE CANVAS\n\nRender the FRONT FACE of ONE wall panel, straight-on (orthographic, no perspective), filling the entire square canvas:\n\n1. The panel's LEFT edge lies exactly on the left image edge and its RIGHT edge exactly on the right image edge. The full panel width ({{WIDTH}} mm) spans the full image width.\n2. All raised sections and every groove across the panel width are visible, in the same order, widths and spacing as the reference.\n3. The panel is vertical and continues beyond the top and bottom of the image: show a section exactly as tall as the panel is wide ({{WIDTH}} mm \u00d7 {{WIDTH}} mm). No top or bottom end is visible.\n4. Raised profiles and grooves run perfectly straight and vertical from the top edge to the bottom edge of the image.\n5. The section must be SEAMLESS vertically: the top edge and the bottom edge must match so the image can be repeated end-to-end without a visible join.\n6. Realistic 3D depth: soft shadows inside the grooves, highlights on ridge edges, soft neutral studio light from the top-left.\n\nRemove photographic glare, white reflection streaks and camera highlights that are in the reference photo: show the true material colour, lit evenly.\nDo not show any background, wall, floor or white margin around the panel.\nDo not rotate the photograph, do not stretch it, do not make a flat 2D graphic.\n\n## 3. MATERIAL AND FINISH ACCURACY\n\nMaintain the exact material character visible in the Primary Reference Image: original colour, surface texture, grain and pattern, matte/satin/glossy appearance, natural reflections, realistic edge highlights.\nDo not change the material type or finish. Do not introduce wood grain, marble patterns, metallic accents or other finishes unless they already exist in the Primary Reference Image. Grain and patterns keep their real scale and run lengthwise as on the real product.\n\n## 4. DO NOT INCLUDE\n\nRooms, furniture, dimension arrows, labels, logos, watermarks, extra panels, perspective views, panel ends, background.\n\n## FINAL MASTER INSTRUCTION\n\nONE straight-on, edge-to-edge, seamless vertical section of the exact panel from the Primary Reference Image, {{WIDTH}} mm wide and {{WIDTH}} mm tall, filling the whole square canvas, with all sections visible and realistic 3D depth.";
-  const DEFAULT_HERO = PanelAI.DEFAULT_PROMPTS.HERO;
+  const DEFAULT_HERO = PanelAI.DEFAULT_PROMPTS.HERO, DEFAULT_PR = PanelAI.DEFAULT_PROMPTS.PR;
+  const prompts = { hero: ['p-hero', DEFAULT_HERO], pr: ['p-pr', DEFAULT_PR], front: ['p-front', null] };
   const load = (k, d) => { try { return localStorage.getItem(LS + k) || d; } catch (_) { return d; } };
-  $('p-hero').value = load('hero', DEFAULT_HERO); $('p-front').value = load('front', DEFAULT_FRONT);
-  $('p-save').onclick = () => { try { localStorage.setItem(LS + 'hero', $('p-hero').value); localStorage.setItem(LS + 'front', $('p-front').value); } catch (_) {} $('p-save').textContent = 'Saved'; setTimeout(() => { $('p-save').textContent = 'Save prompts'; }, 1500); };
-  $('p-reset').onclick = () => { try { localStorage.removeItem(LS + 'hero'); localStorage.removeItem(LS + 'front'); } catch (_) {} $('p-hero').value = DEFAULT_HERO; $('p-front').value = DEFAULT_FRONT; };
+  prompts.front[1] = DEFAULT_FRONT;
+  for (const [k, [id, d]] of Object.entries(prompts)) $(id).value = load(k, d);
+  $('p-save').onclick = () => { try { for (const [k, [id]] of Object.entries(prompts)) localStorage.setItem(LS + k, $(id).value); } catch (_) {} $('p-save').textContent = 'Saved'; setTimeout(() => { $('p-save').textContent = 'Save prompts'; }, 1500); };
+  $('p-reset').onclick = () => { for (const [k, [id, d]] of Object.entries(prompts)) { try { localStorage.removeItem(LS + k); } catch (_) {} $(id).value = d; } };
+  let prBlob = null; // the finished PR, used as the FRONT reference
 
   let photo = null, ready = false;
   const safe = (t) => String(t || 'panel').trim().replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, ' ') || 'panel';
   function refresh() {
     const ok = ready && photo;
-    $('go-both').disabled = $('go-hero').disabled = !ok;
+    $('go-both').disabled = $('go-hero').disabled = $('go-pr').disabled = !ok;
     $('go-front').disabled = !ok || !(+$('width').value > 0);
     if (ok && !(+$('width').value > 0)) $('go-both').disabled = true;
   }
@@ -101,6 +107,7 @@
   $('photo').onchange = () => {
     const f = $('photo').files[0]; if (!f) return; photo = f;
     const u = URL.createObjectURL(f); $('photo-prev').src = u; $('photo-prev').hidden = false;
+    prBlob = null;
     if (!$('sku').value) $('sku').value = f.name.replace(/\.[^.]+$/, '');
     refresh();
   };
@@ -135,19 +142,23 @@
     } finally { URL.revokeObjectURL(u); }
   }
   async function run(kind) {
-    const isHero = kind === 'hero', box = $('r-' + kind), st = $('s-' + kind), dl = $('d-' + kind);
-    const prompt = (isHero ? $('p-hero').value : $('p-front').value).replace(/\{\{WIDTH\}\}/g, String(+$('width').value || ''));
-    st.textContent = 'Starting…'; dl.hidden = true;
+    const NAME = { hero: 'HERO', pr: 'PR', front: 'FRONT' }[kind], box = $('r-' + kind), st = $('s-' + kind), dl = $('d-' + kind);
+    const prompt = $(prompts[kind][0]).value.replace(/\{\{WIDTH\}\}/g, String(+$('width').value || ''));
+    const usePr = kind === 'front' && prBlob;
+    const ref = usePr ? { blob: prBlob, name: 'pr.jpg', label: 'Primary Product Reference (clean product render)' }
+      : { blob: photo, name: photo.name || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' };
+    st.textContent = usePr ? 'Starting (from the PR)…' : 'Starting…'; dl.hidden = true;
     try {
       const blob = await PanelAI.runJob({
-        prompt, model: $('model').value, size: $('size').value, title: `PanelPDP quick — ${safe($('sku').value)} — ${isHero ? 'HERO' : 'FRONT'}`,
-        images: [{ blob: photo, name: photo.name || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' }],
+        prompt, model: $('model').value, size: $('size').value, title: `PanelPDP quick — ${safe($('sku').value)} — ${NAME}`,
+        images: [ref],
       }, (p) => { st.textContent = p; });
       const { canvas, blob: jpg } = await toJpg(blob), url = URL.createObjectURL(jpg);
       const img = new Image(); img.src = url; img.onclick = () => window.open(url, '_blank'); box.replaceChildren(img);
-      dl.href = url; dl.download = `${safe($('sku').value)}_${isHero ? 'HERO' : 'FRONT'}.jpg`; dl.hidden = false;
-      st.textContent = 'Done · ' + $('model').selectedOptions[0].textContent;
-      if (!isHero) { // stack 4 copies to check the vertical seam
+      dl.href = url; dl.download = `${safe($('sku').value)}_${NAME}.jpg`; dl.hidden = false;
+      st.textContent = 'Done · ' + $('model').selectedOptions[0].textContent + (usePr ? ' · made from the PR' : '');
+      if (kind === 'pr') prBlob = jpg;
+      if (kind === 'front') { // stack 4 copies to check the vertical seam
         const s = $('strip'), w = 256, h = 256; s.width = w; s.height = h * 4; const sx = s.getContext('2d');
         for (let i = 0; i < 4; i++) sx.drawImage(canvas, 0, i * h, w, h);
         $('strip-box').hidden = false;
@@ -155,8 +166,12 @@
     } catch (e) { st.textContent = 'Failed: ' + e.message; }
   }
   $('go-hero').onclick = () => run('hero');
+  $('go-pr').onclick = () => run('pr');
   $('go-front').onclick = () => run('front');
-  $('go-both').onclick = () => { run('hero'); run('front'); };
+  $('go-both').onclick = async () => {
+    $('go-both').disabled = true; $('s-front').textContent = 'Waiting for the PR…';
+    const hero = run('hero'); await run('pr'); await run('front'); await hero; refresh();
+  };
   check();
 })();
 </script>
