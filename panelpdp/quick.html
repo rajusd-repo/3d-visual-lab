@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PanelPDP quick — HERO + FRONT</title>
+<!-- TEMPORARY page (2026-12-16, rajusd): only the AI HERO and the AI FRONT (straight-on panel face) from one vendor photo.
+     Open it through the PanelPDP helper: http://127.0.0.1:5186/quick.html (it uses the helper's Answerly token). -->
+<style>
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f4f3f1; color: #222; }
+  header { background: #1f1d1b; color: #fff; padding: 12px 20px; display: flex; gap: 14px; align-items: center; }
+  header b { font-size: 16px; } header small { opacity: .7; }
+  #chip { margin-left: auto; padding: 4px 10px; border-radius: 12px; background: #555; font-size: 12px; }
+  #chip.ok { background: #2e7d32; } #chip.bad { background: #b3261e; }
+  main { display: grid; grid-template-columns: 330px 1fr; gap: 18px; padding: 18px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 14px; }
+  h2 { font-size: 14px; margin: 0 0 10px; }
+  label { display: block; margin: 8px 0 3px; font-weight: 600; font-size: 12px; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+  textarea { height: 220px; font: 12px/1.4 ui-monospace, Menlo, monospace; }
+  button { padding: 9px 14px; border: 0; border-radius: 7px; background: #e9e6e2; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary { background: #c2410c; color: #fff; } button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #photo-prev { max-width: 100%; max-height: 180px; display: block; margin-top: 8px; border-radius: 6px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .res img { width: 100%; border-radius: 8px; background: #eee; display: block; cursor: zoom-in; }
+  .res .empty { aspect-ratio: 1; background: #eceae7; border-radius: 8px; display: grid; place-items: center; color: #888; }
+  .st { font-size: 12px; color: #555; min-height: 18px; margin-top: 6px; }
+  .strip { display: flex; gap: 12px; margin-top: 10px; align-items: flex-start; }
+  .strip canvas { width: 70px; border: 1px solid #ddd; }
+  .hint { font-size: 12px; color: #666; }
+  details summary { cursor: pointer; font-weight: 600; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header><b>PanelPDP quick</b><small>HERO + FRONT only · temporary</small><span id="chip">Checking helper…</span></header>
+<main>
+  <aside>
+    <div class="card">
+      <h2>1. Vendor photo + panel width</h2>
+      <input id="photo" type="file" accept="image/*" />
+      <img id="photo-prev" hidden alt="" />
+      <label>SKU name</label><input id="sku" placeholder="e.g. Walnut Scallop 01" />
+      <label>Panel width (mm)</label><input id="width" type="number" min="1" placeholder="e.g. 122" />
+    </div>
+    <div class="card">
+      <h2>2. AI settings</h2>
+      <label>Model</label><select id="model"></select>
+      <label>Size</label><select id="size"><option>1K</option><option selected>2K</option><option>4K</option></select>
+      <div class="row">
+        <button class="primary" id="go-both" disabled>Make HERO + FRONT</button>
+        <button id="go-hero" disabled>HERO only</button>
+        <button id="go-front" disabled>FRONT only</button>
+      </div>
+      <p class="hint">Each job usually takes 1–3 minutes. Both run at the same time.</p>
+    </div>
+    <div class="card" id="token-card" hidden>
+      <h2>Answerly token</h2>
+      <p class="hint">Open <a href="https://answerly.livspace.com/api/auth/session" target="_blank" rel="noopener">the session page</a>, press Ctrl/Cmd+A, Ctrl/Cmd+C and paste here.</p>
+      <textarea id="token" style="height:80px"></textarea>
+      <div class="row"><button id="token-save">Save token</button></div>
+    </div>
+    <div class="card">
+      <h2>Prompts</h2>
+      <details><summary>HERO prompt</summary><textarea id="p-hero"></textarea></details>
+      <details><summary>FRONT prompt (straight-on panel face)</summary><textarea id="p-front"></textarea></details>
+      <div class="row"><button id="p-save">Save prompts</button><button id="p-reset">Reset to default</button></div>
+      <p class="hint">{{WIDTH}} is replaced with the panel width.</p>
+    </div>
+  </aside>
+  <section class="results">
+    <div class="card res"><h2>HERO</h2><div id="r-hero"><div class="empty">HERO appears here</div></div><div class="st" id="s-hero"></div><div class="row"><a id="d-hero" hidden><button>Download HERO</button></a></div></div>
+    <div class="card res"><h2>FRONT (panel face)</h2><div id="r-front"><div class="empty">FRONT appears here</div></div><div class="st" id="s-front"></div>
+      <div class="row"><a id="d-front" hidden><button>Download FRONT</button></a></div>
+      <div class="strip" id="strip-box" hidden><canvas id="strip"></canvas><p class="hint">Repeat check: the FRONT stacked 4 times, as it would run along a tall panel. A visible line between copies means the top and bottom do not match.</p></div>
+    </div>
+  </section>
+</main>
+<script src="ai.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const LS = 'panelpdp.quick.';
+  const DEFAULT_FRONT = "# UNIVERSAL GPT SUNBURST PROMPT \u2013 STRAIGHT-ON PANEL FACE (SEAMLESS VERTICAL SECTION)\n\n## 1. PRIMARY REFERENCE \u2013 PRODUCT DESIGN LOCK\n\nUse the single uploaded Primary Reference Image as the ONLY source for the product design.\n\nCarefully analyze and preserve:\n\n- Original product geometry and construction\n- Exact material and surface finish\n- Original colour and colour variations\n- Surface texture, grain and patterns\n- Raised sections and recessed grooves\n- Original louver arrangement and spacing\n- Edge details and structural divisions\n- All visible design characteristics\n\nDo not introduce unrelated materials, colours or decorative details.\n\n## 2. REQUIRED VIEW \u2013 PANEL FACE FILLING THE WHOLE CANVAS\n\nRender the FRONT FACE of ONE wall panel, straight-on (orthographic, no perspective), filling the entire square canvas:\n\n1. The panel's LEFT edge lies exactly on the left image edge and its RIGHT edge exactly on the right image edge. The full panel width ({{WIDTH}} mm) spans the full image width.\n2. All raised sections and every groove across the panel width are visible, in the same order, widths and spacing as the reference.\n3. The panel is vertical and continues beyond the top and bottom of the image: show a section exactly as tall as the panel is wide ({{WIDTH}} mm \u00d7 {{WIDTH}} mm). No top or bottom end is visible.\n4. Raised profiles and grooves run perfectly straight and vertical from the top edge to the bottom edge of the image.\n5. The section must be SEAMLESS vertically: the top edge and the bottom edge must match so the image can be repeated end-to-end without a visible join.\n6. Realistic 3D depth: soft shadows inside the grooves, highlights on ridge edges, soft neutral studio light from the top-left.\n\nRemove photographic glare, white reflection streaks and camera highlights that are in the reference photo: show the true material colour, lit evenly.\nDo not show any background, wall, floor or white margin around the panel.\nDo not rotate the photograph, do not stretch it, do not make a flat 2D graphic.\n\n## 3. MATERIAL AND FINISH ACCURACY\n\nMaintain the exact material character visible in the Primary Reference Image: original colour, surface texture, grain and pattern, matte/satin/glossy appearance, natural reflections, realistic edge highlights.\nDo not change the material type or finish. Do not introduce wood grain, marble patterns, metallic accents or other finishes unless they already exist in the Primary Reference Image. Grain and patterns keep their real scale and run lengthwise as on the real product.\n\n## 4. DO NOT INCLUDE\n\nRooms, furniture, dimension arrows, labels, logos, watermarks, extra panels, perspective views, panel ends, background.\n\n## FINAL MASTER INSTRUCTION\n\nONE straight-on, edge-to-edge, seamless vertical section of the exact panel from the Primary Reference Image, {{WIDTH}} mm wide and {{WIDTH}} mm tall, filling the whole square canvas, with all sections visible and realistic 3D depth.";
+  const DEFAULT_HERO = PanelAI.DEFAULT_PROMPTS.HERO;
+  const load = (k, d) => { try { return localStorage.getItem(LS + k) || d; } catch (_) { return d; } };
+  $('p-hero').value = load('hero', DEFAULT_HERO); $('p-front').value = load('front', DEFAULT_FRONT);
+  $('p-save').onclick = () => { try { localStorage.setItem(LS + 'hero', $('p-hero').value); localStorage.setItem(LS + 'front', $('p-front').value); } catch (_) {} $('p-save').textContent = 'Saved'; setTimeout(() => { $('p-save').textContent = 'Save prompts'; }, 1500); };
+  $('p-reset').onclick = () => { try { localStorage.removeItem(LS + 'hero'); localStorage.removeItem(LS + 'front'); } catch (_) {} $('p-hero').value = DEFAULT_HERO; $('p-front').value = DEFAULT_FRONT; };
+
+  let photo = null, ready = false;
+  const safe = (t) => String(t || 'panel').trim().replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, ' ') || 'panel';
+  function refresh() {
+    const ok = ready && photo;
+    $('go-both').disabled = $('go-hero').disabled = !ok;
+    $('go-front').disabled = !ok || !(+$('width').value > 0);
+    if (ok && !(+$('width').value > 0)) $('go-both').disabled = true;
+  }
+  $('width').oninput = refresh;
+  $('photo').onchange = () => {
+    const f = $('photo').files[0]; if (!f) return; photo = f;
+    const u = URL.createObjectURL(f); $('photo-prev').src = u; $('photo-prev').hidden = false;
+    if (!$('sku').value) $('sku').value = f.name.replace(/\.[^.]+$/, '');
+    refresh();
+  };
+
+  async function check() {
+    const h = await PanelAI.health(4000), chip = $('chip');
+    if (!h) { chip.className = 'bad'; chip.textContent = 'Helper not running — start it, then reload'; ready = false; }
+    else if (!(h.token && h.token.hasToken) || h.token.expired) { chip.className = 'bad'; chip.textContent = 'Answerly: paste token'; $('token-card').hidden = false; ready = false; }
+    else { chip.className = 'ok'; chip.textContent = 'Answerly ready'; $('token-card').hidden = true; ready = true; await models(); }
+    refresh();
+  }
+  async function models() {
+    if ($('model').options.length) return;
+    const data = await PanelAI.models(), ids = (data.models || []).map((m) => m.id);
+    const pref = ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'].find((id) => ids.includes(id)) || ids[0];
+    $('model').innerHTML = (data.models || []).map((m) => `<option value="${m.id}"${m.id === pref ? ' selected' : ''}>${m.label || m.id}</option>`).join('');
+  }
+  $('token-save').onclick = async () => { try { await PanelAI.saveToken($('token').value); $('token').value = ''; } catch (e) { alert(e.message); } check(); };
+
+  async function toJpg(blob) {
+    const u = URL.createObjectURL(blob);
+    try {
+      const im = new Image(); im.src = u; await im.decode();
+      const c = document.createElement('canvas'); c.width = 2048; c.height = 2048;
+      const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(im, 0, 0, 2048, 2048);
+      return { canvas: c, blob: await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.93)) };
+    } finally { URL.revokeObjectURL(u); }
+  }
+  async function run(kind) {
+    const isHero = kind === 'hero', box = $('r-' + kind), st = $('s-' + kind), dl = $('d-' + kind);
+    const prompt = (isHero ? $('p-hero').value : $('p-front').value).replace(/\{\{WIDTH\}\}/g, String(+$('width').value || ''));
+    st.textContent = 'Starting…'; dl.hidden = true;
+    try {
+      const blob = await PanelAI.runJob({
+        prompt, model: $('model').value, size: $('size').value, title: `PanelPDP quick — ${safe($('sku').value)} — ${isHero ? 'HERO' : 'FRONT'}`,
+        images: [{ blob: photo, name: photo.name || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' }],
+      }, (p) => { st.textContent = p; });
+      const { canvas, blob: jpg } = await toJpg(blob), url = URL.createObjectURL(jpg);
+      const img = new Image(); img.src = url; img.onclick = () => window.open(url, '_blank'); box.replaceChildren(img);
+      dl.href = url; dl.download = `${safe($('sku').value)}_${isHero ? 'HERO' : 'FRONT'}.jpg`; dl.hidden = false;
+      st.textContent = 'Done · ' + $('model').selectedOptions[0].textContent;
+      if (!isHero) { // stack 4 copies to check the vertical seam
+        const s = $('strip'), w = 256, h = 256; s.width = w; s.height = h * 4; const sx = s.getContext('2d');
+        for (let i = 0; i < 4; i++) sx.drawImage(canvas, 0, i * h, w, h);
+        $('strip-box').hidden = false;
+      }
+    } catch (e) { st.textContent = 'Failed: ' + e.message; }
+  }
+  $('go-hero').onclick = () => run('hero');
+  $('go-front').onclick = () => run('front');
+  $('go-both').onclick = () => { run('hero'); run('front'); };
+  check();
+})();
+</script>
+</body>
+</html>

@@ -19,6 +19,8 @@ Based on *Human Scale Reference* by Vinay Varghese (`vinayvarghese-livspace/3d-p
 **Install (each PC):** download `dist/truescale.zip`, extract it, and run `Setup TrueScale.bat`.
 
 ### PanelPDP (`panelpdp/`)
+
+*Temporary:* `panelpdp/quick.html` (open http://127.0.0.1:5186/quick.html with the helper running) makes only the AI HERO and the AI FRONT (straight-on, seamless panel face) from one vendor photo, with a repeat check for the FRONT.
 Turns one vendor photo of a wall-panel sample plus its sheet row (SKU, width, height, thickness) into the four product-page images, each 2048 × 2048 JPG: **HERO**, **PR**, **DIM** (bedroom + labelled full panel) and **LIFESTYLE** (living room). **Download all** saves `<SKU>.zip`.
 
 How it works:
