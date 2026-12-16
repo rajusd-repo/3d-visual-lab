@@ -336,6 +336,11 @@
         const xa = Math.round(start + i * cw), xb = Math.round(start + (i + 1) * cw);
         const off = Math.round(rand() * th * 2); // different vertical start per panel → less visible repetition
         fx.drawImage(col, 0, off, col.width, floorPx, xa, 0, xb - xa, floorPx);
+        // small tone difference per panel (±4%), like real boards from different batches
+        const tone = (rand() - 0.5) * 0.08;
+        fx.save(); fx.globalCompositeOperation = tone > 0 ? 'lighter' : 'multiply';
+        fx.fillStyle = tone > 0 ? `rgba(255,255,255,${tone * 0.6})` : `rgba(${Math.round(255 * (1 + tone))},${Math.round(255 * (1 + tone))},${Math.round(255 * (1 + tone))},1)`;
+        fx.fillRect(xa, 0, xb - xa, floorPx); fx.restore();
       }
       return flat;
     }

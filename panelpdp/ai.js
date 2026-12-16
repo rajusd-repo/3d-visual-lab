@@ -1,5 +1,6 @@
 /* PanelPDP — Answerly (AI) step. Talks only to the local PanelPDP helper on port 5186,
  * which keeps the Answerly token. Exposes window.PanelAI.
+ * v0.3 (2026-12-16): AI polish prompts for the true-scale rooms; panel face removes vendor glare.
  * v0.3 (2026-12-16): sections count removed — panels repeat by their true width only.
  * v0.3 (2026-12-11): DIM = rajusd's 'Final 4' prompt with counts; PANEL = square seamless face section.
  *   rajusd's chain — PR → full panel → DIM → LIFESTYLE, using his prompts.
@@ -161,6 +162,7 @@ Render the FRONT FACE of ONE wall panel, straight-on (orthographic, no perspecti
 5. The section must be SEAMLESS vertically: the top edge and the bottom edge must match so the image can be repeated end-to-end without a visible join.
 6. Realistic 3D depth: soft shadows inside the grooves, highlights on ridge edges, soft neutral studio light from the top-left.
 
+Remove photographic glare, white reflection streaks and camera highlights that are in the reference photo: show the true material colour, lit evenly.
 Do not show any background, wall, floor or white margin around the panel.
 Do not rotate the photograph, do not stretch it, do not make a flat 2D graphic.
 
@@ -468,12 +470,60 @@ Maintain the same manufactured product scale, slat proportions, groove spacing, 
 **Do not generate a new interior design. Do not invent or modify the louver pattern. Do not alter anything outside the specified TV feature wall.**
 
 The final output must be immediately recognizable as Image 1, with the sole visible design change being the exact louver product replacement.`,
+
+    // AI polish of the true-scale rooms (v0.3, 2026-12-16): only realism, geometry locked. Inputs: code room, PR.
+    DIM_POLISH: `# PHOTO RETOUCH OF A TRUE-SCALE WALL PANEL RENDER — KEEP THE GEOMETRY
+
+INPUT IMAGE 1 is the final layout of the bedroom. The wall panels in it are ALREADY installed at their exact real size: every panel, flute, groove and panel joint is in the correct place. It looks too flat and too repetitive.
+INPUT IMAGE 2 is the product (wall panel) for material reference only.
+
+## TASK
+Retouch IMAGE 1 so the panelled wall looks like a real interior photograph:
+- Give every flute real 3D depth: soft shadow inside each groove, highlight along each ridge, lit by the warm pendant lamp and the soft room light.
+- Remove the visible repetition: let the wood grain, veining or texture vary naturally from panel to panel and along the height, with the same colour, finish and material character as IMAGE 2. No glare streaks.
+- Integrate the wall with the room: soft contact shadows behind and around the headboard, bed, bedding, pillows, nightstand, books, bowl, glass carafe and pendant lamp with its cord; consistent light falloff.
+
+## STRICT GEOMETRY LOCK (highest priority)
+- Keep the number, width, spacing and position of EVERY flute, groove and panel joint exactly as in IMAGE 1. Work on top of the existing pattern, pixel-aligned.
+- Do not enlarge, widen, merge, remove or add flutes or panels. Do not change the rhythm.
+- Do not change the panel colour to something other than IMAGE 2.
+
+## STRICT ROOM LOCK
+- Do not change anything that is not the panelled wall: the headboard, bed, bedding, pillows, nightstand, books, bowl, glass carafe and pendant lamp with its cord, floor, ceiling, light fixtures, camera, crop and framing stay identical.
+- Keep the right-hand white area, the panel drawing, arrows and text exactly as they are.
+- No text, logos or watermarks.
+
+OUTPUT: the same image, square 1:1, photorealistic, with only the wall's realism improved.`,
+
+    LIFESTYLE_POLISH: `# PHOTO RETOUCH OF A TRUE-SCALE WALL PANEL RENDER — KEEP THE GEOMETRY
+
+INPUT IMAGE 1 is the final layout of the living room. The wall panels in it are ALREADY installed at their exact real size: every panel, flute, groove and panel joint is in the correct place. It looks too flat and too repetitive.
+INPUT IMAGE 2 is the product (wall panel) for material reference only.
+
+## TASK
+Retouch IMAGE 1 so the panelled wall looks like a real interior photograph:
+- Give every flute real 3D depth: soft shadow inside each groove, highlight along each ridge, lit by the window light, the ceiling cove light and the floor lamp.
+- Remove the visible repetition: let the wood grain, veining or texture vary naturally from panel to panel and along the height, with the same colour, finish and material character as IMAGE 2. No glare streaks.
+- Integrate the wall with the room: soft contact shadows behind and around the TV, floating console, books, vase, candle, sofa, cushions, coffee table, rug and floor lamp; consistent light falloff.
+
+## STRICT GEOMETRY LOCK (highest priority)
+- Keep the number, width, spacing and position of EVERY flute, groove and panel joint exactly as in IMAGE 1. Work on top of the existing pattern, pixel-aligned.
+- Do not enlarge, widen, merge, remove or add flutes or panels. Do not change the rhythm.
+- Do not change the panel colour to something other than IMAGE 2.
+
+## STRICT ROOM LOCK
+- Do not change anything that is not the panelled wall: the TV, floating console, books, vase, candle, sofa, cushions, coffee table, rug and floor lamp, floor, ceiling, light fixtures, camera, crop and framing stay identical.
+- No text, logos or watermarks.
+
+OUTPUT: the same image, square 1:1, photorealistic, with only the wall's realism improved.`,
   };
 
   // Recommended model per image (used when that model is in the list).
   const RECOMMENDED = {
     PR: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
     HERO: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
+    DIM_POLISH: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
+    LIFESTYLE_POLISH: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
     PANEL: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
     DIM: ['gemini-3-pro-image', 'openai/gpt-image-2.5-sunburst', 'gemini-3.1-flash-image'],
     LIFESTYLE: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
