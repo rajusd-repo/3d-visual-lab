@@ -106,7 +106,12 @@
   };
 
   async function check() {
-    const h = await PanelAI.health(4000), chip = $('chip');
+    const chip = $('chip');
+    if (location.protocol === 'file:' || (location.port !== '5186' && !/github\.io$/.test(location.hostname))) {
+      chip.className = 'bad'; chip.innerHTML = 'Opened as a file — <a style="color:#fff" href="http://127.0.0.1:5186/quick.html">open http://127.0.0.1:5186/quick.html</a> instead';
+      ready = false; refresh(); return;
+    }
+    const h = await PanelAI.health(4000);
     if (!h) { chip.className = 'bad'; chip.textContent = 'Helper not running — start it, then reload'; ready = false; }
     else if (!(h.token && h.token.hasToken) || h.token.expired) { chip.className = 'bad'; chip.textContent = 'Answerly: paste token'; $('token-card').hidden = false; ready = false; }
     else { chip.className = 'ok'; chip.textContent = 'Answerly ready'; $('token-card').hidden = true; ready = true; await models(); }
