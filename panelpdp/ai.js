@@ -1,5 +1,6 @@
 /* PanelPDP — Answerly (AI) step. Talks only to the local PanelPDP helper on port 5186,
  * which keeps the Answerly token. Exposes window.PanelAI.
+ * v0.3 (2026-12-16): sections count removed — panels repeat by their true width only.
  * v0.3 (2026-12-11): DIM = rajusd's 'Final 4' prompt with counts; PANEL = square seamless face section.
  *   rajusd's chain — PR → full panel → DIM → LIFESTYLE, using his prompts.
  *   PR uses rajusd's white-background prompt + vendor photo only.
@@ -154,7 +155,7 @@ Do not introduce unrelated materials, colours or decorative details.
 Render the FRONT FACE of ONE wall panel, straight-on (orthographic, no perspective), filling the entire square canvas:
 
 1. The panel's LEFT edge lies exactly on the left image edge and its RIGHT edge exactly on the right image edge. The full panel width ({{WIDTH}} mm) spans the full image width.
-2. All {{SECTIONS}} raised sections and every groove across the panel width are visible, in the same order, widths and spacing as the reference.
+2. All raised sections and every groove across the panel width are visible, in the same order, widths and spacing as the reference.
 3. The panel is vertical and continues beyond the top and bottom of the image: show a section exactly as tall as the panel is wide ({{WIDTH}} mm × {{WIDTH}} mm). No top or bottom end is visible.
 4. Raised profiles and grooves run perfectly straight and vertical from the top edge to the bottom edge of the image.
 5. The section must be SEAMLESS vertically: the top edge and the bottom edge must match so the image can be repeated end-to-end without a visible join.
@@ -174,7 +175,7 @@ Rooms, furniture, dimension arrows, labels, logos, watermarks, extra panels, per
 
 ## FINAL MASTER INSTRUCTION
 
-ONE straight-on, edge-to-edge, seamless vertical section of the exact panel from the Primary Reference Image, {{WIDTH}} mm wide and {{WIDTH}} mm tall, filling the whole square canvas, with all {{SECTIONS}} sections visible and realistic 3D depth.`,
+ONE straight-on, edge-to-edge, seamless vertical section of the exact panel from the Primary Reference Image, {{WIDTH}} mm wide and {{WIDTH}} mm tall, filling the whole square canvas, with all sections visible and realistic 3D depth.`,
 
     // DIM: rajusd's "Dimension New Prompt Final 4"; variables filled in by PanelPDP. Inputs: PR, bedroom template, vendor photo.
     DIM: `# WALL PANEL LIFESTYLE RENDER + DIMENSION VIEW
@@ -183,7 +184,6 @@ ONE straight-on, edge-to-edge, seamless vertical section of the exact panel from
 PANEL_W = {{WIDTH}} mm
 PANEL_H = {{HEIGHT}} mm
 PANEL_D = {{DEPTH}} mm
-SECTIONS_PER_PANEL = {{SECTIONS}}   (repeating sections across the full width of Reference 1)
 
 WALL_W = {{WALL_W}} mm         (width of the feature wall shown in the room render)
 SAMPLE_W = {{SAMPLE_W}} mm        (physical width of the material sample in Reference 3)
@@ -193,8 +193,6 @@ CALCULATED:
 PANELS_ACROSS = WALL_W ÷ PANEL_W = {{WALL_W}} ÷ {{WIDTH}} = {{PANELS_ACROSS}}
   → FULL_PANELS = {{FULL_PANELS}} (rounded down)
   → the remaining {{CUT}} panel is a cut panel at the far-right wall edge
-TOTAL_SECTIONS = FULL_PANELS × SECTIONS_PER_PANEL = {{FULL_PANELS}} × {{SECTIONS}} = {{TOTAL_SECTIONS}} full
-  sections, plus the partial sections of the cut panel
 VERTICAL_REPEATS = PANEL_H ÷ SAMPLE_H = {{HEIGHT}} ÷ {{SAMPLE_H}} ≈ {{VERTICAL_REPEATS}}
 
 Use these values exactly. Never round, convert, or recalculate them.
@@ -225,8 +223,8 @@ panelling behind them.
 - The visible wall equals WALL_W. Install FULL_PANELS complete panels side
   by side, each exactly one full Reference 1 panel, with the cut panel
   closing the far-right edge.
-- Each panel shows exactly SECTIONS_PER_PANEL sections, so the wall shows
-  TOTAL_SECTIONS full sections in a uniform, dense, vertical rhythm.
+- Every panel is exactly PANEL_W wide and shows the complete Reference 1
+  profile; the panels repeat every PANEL_W in a uniform, dense, vertical rhythm.
 - Do not enlarge, widen, merge, or skip panels, and do not change the
   count.
 
@@ -234,7 +232,7 @@ panelling behind them.
 - One front-facing, full-height panel sample on a clean white background,
   at the same position and narrow width as in Reference 2.
 - Compress the ENTIRE width of Reference 1 into this sample so all
-  SECTIONS_PER_PANEL sections, trims, and edges remain visible. Never crop
+  sections, trims, and edges remain visible. Never crop
   to the centre or drop sections. Keep full height.
 - Do not draw a red outline around the sample.
 - Annotations in black, matching Reference 2's style:
@@ -347,7 +345,7 @@ Repeat the same module consistently across the complete TV feature wall. Preserv
 
 ### 3B. PANEL COUNT LOCK
 
-The TV feature wall is about {{LIVING_WALL_W}} mm wide (from its left edge to the right edge of the image). Each panel is {{WIDTH}} mm wide with {{SECTIONS}} sections, so the wall shows about {{LIVING_PANELS}} panels = {{LIVING_SECTIONS}} sections across, getting narrower towards the far (left) end because of the perspective. This is the same module size as in Image 2. Do not make the sections wider or fewer.
+The TV feature wall is about {{LIVING_WALL_W}} mm wide (from its left edge to the right edge of the image). Each panel is {{WIDTH}} mm wide, so the wall shows about {{LIVING_PANELS}} complete panels side by side, getting narrower towards the far (left) end because of the perspective. This is the same module size as in Image 2. Do not make the panels wider or fewer.
 
 ### 4. COMPLETE FEATURE WALL COVERAGE
 

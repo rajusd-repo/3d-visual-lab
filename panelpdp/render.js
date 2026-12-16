@@ -617,24 +617,5 @@
     return c;
   };
 
-  // Guess how many raised sections one panel has: find how often the brightness pattern repeats across the
-  // texture area (smoothed so grain does not count), then sections = width / repeat distance.
-  PDP.countSections = function (tile) {
-    const w = 600, h = Math.max(8, Math.round(tile.height * w / tile.width));
-    const d = readPx(tile, w, h), col = new Float64Array(w);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; col[x] += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; }
-    const box = (arr, r) => Float64Array.from(arr, (_, x) => { let s2 = 0, n = 0; for (let k = -r; k <= r; k++) { const v = arr[x + k]; if (v !== undefined) { s2 += v; n++; } } return s2 / n; });
-    const sm = box(col, 4), trend = box(sm, 60);
-    const v = Float64Array.from(sm, (x, i) => x - trend[i]);
-    const lo = Math.round(w * 0.04), hi = w - lo;          // skip the outer lips
-    const ac = (lag) => { let s2 = 0, a2 = 0, b2 = 0; for (let i = lo; i + lag < hi; i++) { s2 += v[i] * v[i + lag]; a2 += v[i] * v[i]; b2 += v[i + lag] * v[i + lag]; } return s2 / Math.sqrt(a2 * b2 || 1); };
-    let best = -1, bestLag = 0;
-    for (let lag = Math.round(w / 16); lag <= Math.round(w / 1.6); lag++) {
-      const c = ac(lag); if (c > best + 0.02 || (c > best && lag < bestLag)) { best = c; bestLag = lag; }
-    }
-    if (!bestLag || best < 0.15) return 1;
-    return Math.max(1, Math.min(30, Math.round(w / bestLag)));
-  };
-
   window.PDP = PDP;
 })();

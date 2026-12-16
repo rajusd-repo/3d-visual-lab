@@ -1,4 +1,5 @@
 /* PanelPDP — page logic.
+ * v0.3 (2026-12-16): 'Sections per panel' removed; walls repeat one panel every <width> mm.
  * v0.3 (2026-12-11): rooms default to TRUE SCALE (code wall textured with the AI panel face); AI room redraw optional.
  *   sections-per-panel field; prompt numbers filled in; AI panel face = texture for drawing + rooms;
  *   ridge check compares spacing; LIFESTYLE always uses the AI DIM when there is one.
@@ -102,7 +103,6 @@
     try {
       const img = await loadImage(url);
       state.img = img;
-      $('f-sections').dataset.user = ''; $('f-sections').value = '';
       state.refFile = file; // the vendor photo exactly as uploaded (HERO's only AI reference)
       $('drop-text').textContent = file.name;
       // Guess the SKU from the file name if the field is empty
@@ -185,13 +185,8 @@
     if (o.cutout) PDP.cutout(sample, bgAfter, o.tolerance);
     state.sample = sample;
     clearOutputs();
-    drawGuides(); updateFaceInfo(); autoSections(); refreshButtons();
+    drawGuides(); updateFaceInfo(); refreshButtons();
   }
-  function autoSections() {
-    const f = $('f-sections'); if (!state.sample || f.dataset.user === '1') return;
-    try { f.value = PDP.countSections(PDP.makeTile(state.sample, state.guides).tile); } catch (_) { /* leave empty */ }
-  }
-  $('f-sections').addEventListener('input', () => { $('f-sections').dataset.user = $('f-sections').value ? '1' : ''; });
   const processSampleSoon = debounce(processSample, 160);
   [['o-wbs', 'v-wbs'], ['o-bri', 'v-bri'], ['o-con', 'v-con'], ['o-sat', 'v-sat'], ['o-shp', 'v-shp'], ['o-tol', 'v-tol']].forEach(([i, v]) => {
     $(i).addEventListener('input', () => { $(v).textContent = $(i).value; processSampleSoon(); });
@@ -242,7 +237,7 @@
     if (gDrag === 't') g.t = Math.min(fy, g.b - 0.05); if (gDrag === 'b') g.b = Math.max(fy, g.t + 0.05);
     drawGuides(); updateFaceInfo();
   });
-  const endG = () => { if (gDrag) { gDrag = null; clearOutputs(); autoSections(); } };
+  const endG = () => { if (gDrag) { gDrag = null; clearOutputs(); } };
   cvG.addEventListener('pointerup', endG); cvG.addEventListener('pointercancel', endG);
 
   function updateFaceInfo() {
@@ -391,18 +386,18 @@
 
   // Numbers for the prompts ({{NAME}} placeholders). Wall widths come from the fixed room templates.
   function promptVars() {
-    const d = dims(), S = Math.max(1, parseInt($('f-sections').value, 10) || 3);
+    const d = dims();
     const g = state.guides, sw = state.sample ? (g.r - g.l) * state.sample.width : 1, sh = state.sample ? (g.b - g.t) * state.sample.height : 1;
     const sampleH = Math.max(1, Math.round(sh / sw * d.width));
     const wallW = Math.round(TEMPLATES.bedroom.width / TEMPLATES.bedroom.pxPerMm);
     const livW = Math.max(...TEMPLATES.living.plane.mm.map((q) => q[0]));
     const across = wallW / d.width, full = Math.floor(across);
     return {
-      WIDTH: d.width, HEIGHT: d.height, DEPTH: d.depth, SECTIONS: S,
+      WIDTH: d.width, HEIGHT: d.height, DEPTH: d.depth,
       WALL_W: wallW, SAMPLE_W: d.width, SAMPLE_H: sampleH,
       PANELS_ACROSS: (Math.round(across * 100) / 100), FULL_PANELS: full, CUT: (Math.round((across - full) * 100) / 100),
-      TOTAL_SECTIONS: full * S, VERTICAL_REPEATS: (Math.round(d.height / sampleH * 100) / 100),
-      LIVING_WALL_W: livW, LIVING_PANELS: Math.round(livW / d.width), LIVING_SECTIONS: Math.round(livW / d.width * S),
+      VERTICAL_REPEATS: (Math.round(d.height / sampleH * 100) / 100),
+      LIVING_WALL_W: livW, LIVING_PANELS: Math.round(livW / d.width),
     };
   }
   const chosen = (key) => { const o = state.outputs[key]; return o.use === 'ai' && o.ai ? o.ai : o.code; };
