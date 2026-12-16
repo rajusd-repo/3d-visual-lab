@@ -1,4 +1,6 @@
 /* PanelPDP — page logic.
+ * v0.4 (2026-12-16): rooms and the DIM drawing are LIT BY CODE: AI makes only a flat material sheet; flute
+ *   count (measured from the photo), shape and depth are code; zoom circle on DIM. AI polish/panel face removed.
  * v0.3 (2026-12-16): rooms default to 'True scale + AI polish'; per-panel tone variation; face grain stretched 2.5x.
  * v0.3 (2026-12-16): 'Sections per panel' removed; walls repeat one panel every <width> mm.
  * v0.3 (2026-12-11): rooms default to TRUE SCALE (code wall textured with the AI panel face); AI room redraw optional.
@@ -23,16 +25,17 @@
   const TEMPLATES = {
     // Bedroom scale fixed 2026-12-11 from 6 objects (median 0.76 px/mm): nightstand 500 mm high / 705 mm wide,
     // carafe 238 mm, pendant shade 270 mm, top book 317 mm, headboard top 1217 mm above the floor.
-    bedroom: { name: 'bedroom', width: 1444, height: 2048, floorY: 1700, pxPerMm: 0.76 },
+    bedroom: { name: 'bedroom', width: 1444, height: 2048, floorY: 1700, pxPerMm: 0.76,
+      light: { fill: [-0.35, 0.94], lamp: { xMm: 1321, distMm: 260, weight: 0.55 } } }, // pendant lamp at x 1004 px
     // Angled living room (rajusd's template, 2026-12-11): wall plane 3300 × 2750 mm, found from the 75" (16:9) TV.
     // Cross-checked: existing slats 40 mm apart (standard acoustic slat panel), console top 595 mm, TV centre 1357 mm,
     // camera eye height 1087 mm — all normal for a real room.
     // img = wall corners in the photo (left-top, left-floor, right-top, right-floor); mm = same corners on the wall.
-    living: { name: 'living', width: 2048, height: 2048, pxPerMm: 0.45,
+    living: { name: 'living', width: 2048, height: 2048, pxPerMm: 0.45, light: { fill: [-0.62, 0.78] }, // window on the left
       plane: { img: [[678, 406.9], [678, 1508.4], [2047, 119.1], [2047, 1696.3]], mm: [[0, 2750], [0, 0], [3300, 2750], [3300, 0]], pxPerMm: 0.6 } },
   };
   const JPG_QUALITY = 0.93;
-  const FACE_STRETCH = 2.5; // the AI panel face is W x W mm; grain runs lengthwise, so stretch it to repeat less often
+  const MATERIAL_MM = 600; // the AI material square shows 600 × 600 mm
 
   const state = {
     img: null, corners: null, sample: null, guides: { l: 0, r: 1, t: 0.06, b: 0.86 },
@@ -174,7 +177,7 @@
       whiteBalance: $('o-wb').checked, wbStrength: +$('o-wbs').value / 100, exposure: $('o-exp').checked,
       brightness: +$('o-bri').value, contrast: +$('o-con').value, saturation: +$('o-sat').value,
       sharpen: +$('o-shp').value, cutout: $('o-cut').checked, tolerance: +$('o-tol').value,
-      mode: $('o-mode').value, stretch: +$('o-str').value,
+      stretch: +$('o-str').value,
     };
   }
   async function processSample() {
@@ -194,7 +197,7 @@
     $(i).addEventListener('input', () => { $(v).textContent = $(i).value; processSampleSoon(); });
   });
   ['o-wb', 'o-exp', 'o-cut'].forEach((id) => $(id).addEventListener('change', processSampleSoon));
-  $('o-mode').addEventListener('change', clearOutputs);
+  ['o-flutes', 'o-depth', 'o-shape'].forEach((id) => $(id).addEventListener('change', () => { updateFaceInfo(); clearOutputs(); }));
   $('o-str').addEventListener('input', () => { $('v-str').textContent = (+$('o-str').value).toFixed(1); clearOutputs(); });
 
   /* ---------- texture-area guides ---------- */
@@ -248,6 +251,23 @@
     const g = state.guides, d = dims();
     const pxW = (g.r - g.l) * state.sample.width, pxH = (g.b - g.t) * state.sample.height;
     el.textContent = d.width > 0 ? `Texture area ≈ ${Math.round(d.width)} × ${Math.round(pxH / pxW * d.width)} mm` : '';
+    // flutes per panel, measured from the texture area; colour of the cut edge (below the bottom guide)
+    const { tile } = PDP.makeTile(state.sample, g);
+    state.flutes = PDP.measureFlutes(tile);
+    const cutY = Math.round(g.b * state.sample.height), eh = state.sample.height - cutY;
+    if (eh > 3) { const e = PDP.canvas(state.sample.width, eh); e.getContext('2d').drawImage(state.sample, 0, cutY, e.width, eh, 0, 0, e.width, eh); const c = PDP.averageColour(e); state.edgeColour = `rgb(${c.join(',')})`; } else state.edgeColour = null;
+    const N = fluteCount(), m = state.flutes;
+    $('flute-info').textContent = (m ? `Measured from the photo: ${m.count} flutes per panel.` : 'Could not count flutes in the photo — type the number.')
+      + (N && d.width > 0 ? ` Using ${N} → one flute = ${Math.round(d.width / N * 10) / 10} mm.` : '');
+  }
+  function fluteCount() { const v = Math.round(+$('o-flutes').value); if (v > 0) return v; if ($('o-shape').value === 'flat') return 0; return state.flutes ? state.flutes.count : 0; }
+  // Everything the code needs to draw the wall: material + shape numbers.
+  function look(mat) {
+    const d = dims(), N = fluteCount(), shape = $('o-shape').value, c = N ? d.width / N : d.width;
+    const auto = shape === 'flat' ? 0 : (shape === 'slat' || shape === 'vgroove') ? Math.min(3, d.depth * 0.3 || 3)
+      : Math.min(c * (shape === 'halfround' ? 0.4 : 0.24), (d.depth || 12) * 0.45);
+    const dep = +$('o-depth').value > 0 ? +$('o-depth').value : auto;
+    return { mat: mat.canvas, matMm: mat.mm, stretch: +$('o-str').value, widthMm: d.width, flutes: N, shape, depthMm: dep, seed: d.sku, edgeColour: state.edgeColour };
   }
 
   /* ---------- outputs: each image has a code version and (optionally) an AI version ---------- */
@@ -264,13 +284,13 @@
           <span class="pp-seg"><button type="button" data-use="ai">AI</button><button type="button" data-use="code">Code</button></span>
           <select class="pp-mini" title="Model for Regenerate"></select>
           <button type="button" class="pp-btn pp-btn-sm" data-regen>Regenerate</button>
-          ${key === 'DIM' ? '<button type="button" class="pp-btn pp-btn-sm" data-panel title="Make the panel face again (used for the drawing and both rooms), then DIM">Redo panel</button>' : ''}
+          ${key === 'DIM' || key === 'LIFESTYLE' ? '<button type="button" class="pp-btn pp-btn-sm" data-panel title="Ask the AI for a new material sheet, then rebuild DIM and LIFESTYLE">New material</button>' : ''}
         </div>
         <div class="pp-checks"></div><div class="pp-ai-status"></div>`;
       f.querySelectorAll('[data-use]').forEach((btn) => btn.addEventListener('click', () => { const o = state.outputs[key]; if (!o || (btn.dataset.use === 'ai' && !o.ai)) return; o.use = btn.dataset.use; renderCard(key); }));
       f.querySelector('[data-regen]').addEventListener('click', () => runAI(key, f.querySelector('.pp-mini').value));
       const rp = f.querySelector('[data-panel]');
-      if (rp) rp.addEventListener('click', async () => { await runPanel(); await runAI('DIM', f.querySelector('.pp-mini').value); });
+      if (rp) rp.addEventListener('click', () => runMaterial(f.querySelector('.pp-mini').value));
       box.appendChild(f);
     }
     fillModelSelects();
@@ -319,42 +339,37 @@
       setStatus('Loading room templates…'); await state.templatesReady;
       try { await document.fonts.load('500 56px "Roboto Condensed"'); } catch (_) { /* falls back to Arial Narrow */ }
       const d = dims(), o = options();
-      const { tile, cap } = PDP.makeTile(state.sample, state.guides);
-      const seed = d.sku;
-      state.render = { tile, cap, d, o, seed }; state.aiPanel = null;
+      const { tile } = PDP.makeTile(state.sample, state.guides);
+      const seed = d.sku, N = fluteCount();
+      // until the AI material arrives: material from the photo with the flute shading and glare taken out
+      const photoMat = { canvas: PDP.flattenFlutes(tile, N ? tile.width / N : 0), mm: d.width };
+      state.render = { tile, d, o, seed, photoMat }; state.material = null;
       const jobs = [
         ['PR', () => PDP.renderPR(state.sample)],
         ['HERO', () => PDP.renderHero(state.sample, state.guides)],
-        ['DIM', () => PDP.renderDim(tile, cap, TEMPLATES.bedroom, d, o.mode, seed, o.stretch)],
-        ['LIFESTYLE', () => PDP.renderLifestyle(tile, TEMPLATES.living, d, o.mode, seed, o.stretch)],
+        ['DIM', () => PDP.renderDim(look(photoMat), TEMPLATES.bedroom, d)],
+        ['LIFESTYLE', () => PDP.renderLifestyle(look(photoMat), TEMPLATES.living)],
       ];
       for (const [key, fn] of jobs) {
         setStatus(`Making ${key} (code)…`); await tick();
         state.outputs[key] = { code: await version(fn()), ai: null, use: 'code', status: '' };
         renderCard(key);
       }
-      const t = PDP.averageColour(tile);
+      const t = PDP.averageColour(photoMat.canvas);
       $('colour-info').textContent = `Panel colour from the photo: RGB ${t.join(', ')}`;
       if ($('o-ai').checked) {
         if (!aiReady()) { setStatus('Code images are ready. Connect Answerly (top-right) to finish them with AI.', true); return; }
-        setStatus('Code images ready. AI chain: PR → panel face → rooms (HERO alongside). Usually 2–6 minutes…');
-        state.outputs.DIM.status = 'Waiting for PR and the full panel…'; state.outputs.LIFESTYLE.status = 'Waiting for DIM…';
+        setStatus('Code images ready. AI chain: PR → material → rooms (HERO alongside). Usually 2–5 minutes…');
+        state.outputs.DIM.status = 'Waiting for PR, then the material…'; state.outputs.LIFESTYLE.status = 'Waiting for the material…';
         renderCard('DIM'); renderCard('LIFESTYLE');
         const hero = runAI('HERO');
         await runAI('PR');
-        await runPanel();
-        if ($('o-rooms').value !== 'truescale') {
-          await runAI('DIM');
-          await runAI('LIFESTYLE');
-        } else {
-          // AI models do not keep a dense repeat at the right size, so the rooms stay code-made at true scale,
-          // textured with the AI panel face and lit by the room's own light. "Regenerate" still gives an AI version.
-          for (const k of ['DIM', 'LIFESTYLE']) { const o2 = state.outputs[k]; o2.use = 'code'; o2.status = state.aiPanel ? 'True scale, textured with the AI panel face' : o2.status; renderCard(k); }
-        }
+        await runMaterial();
+        if ($('o-rooms').value === 'ai') { await runAI('DIM'); await runAI('LIFESTYLE'); }
         await hero;
-        const aiKeys = $('o-rooms').value === 'truescale' ? ['HERO', 'PR'] : KEYS;
+        const aiKeys = $('o-rooms').value === 'ai' ? KEYS : ['HERO', 'PR'];
         const failed = aiKeys.filter((k) => !state.outputs[k] || !state.outputs[k].ai);
-        if ($('o-rooms').value !== 'ai' && !state.aiPanel) failed.push('panel face');
+        if (!state.material) failed.push('material');
         setStatus(failed.length ? `Done. AI did not finish for ${failed.join(', ')}; the code version is used there.` : 'Done. Check each image (AI / Code), then download.');
       } else setStatus('Done (code only). Check each image, then download.');
     } catch (err) {
@@ -399,61 +414,54 @@
       WALL_W: wallW, SAMPLE_W: d.width, SAMPLE_H: sampleH,
       PANELS_ACROSS: (Math.round(across * 100) / 100), FULL_PANELS: full, CUT: (Math.round((across - full) * 100) / 100),
       VERTICAL_REPEATS: (Math.round(d.height / sampleH * 100) / 100),
-      LIVING_WALL_W: livW, LIVING_PANELS: Math.round(livW / d.width),
+      LIVING_WALL_W: livW, LIVING_PANELS: Math.round(livW / d.width), MATERIAL_MM,
     };
   }
   const chosen = (key) => { const o = state.outputs[key]; return o.use === 'ai' && o.ai ? o.ai : o.code; };
 
-  // Panel face (rajusd's step 2, adapted): Answerly only returns square images, so the AI makes a square,
-  // edge-to-edge, seamless section of the panel face. It then becomes the texture for the DIM drawing (repeated
-  // to the sheet's height at the true width:height) and for both room layouts.
-  async function runPanel(modelOverride) {
+  // Material (v0.4): image AI cannot keep the flute size at room scale, so it only makes a flat sheet of the surface
+  // material (colour + grain, no flutes). Code then builds the walls and the drawing from it at the true size.
+  async function rerenderRooms(status) {
+    const { d } = state.render, mat = state.material || state.render.photoMat;
+    for (const [key, fn] of [['DIM', () => PDP.renderDim(look(mat), TEMPLATES.bedroom, d)], ['LIFESTYLE', () => PDP.renderLifestyle(look(mat), TEMPLATES.living)]]) {
+      const o = state.outputs[key]; if (!o) continue;
+      URL.revokeObjectURL(o.code.url); o.code = await version(fn());
+      if ($('o-rooms').value !== 'ai' || !o.ai) o.use = 'code';
+      o.status = status; renderCard(key);
+    }
+  }
+  async function runMaterial(modelOverride) {
     const dim = state.outputs.DIM, life = state.outputs.LIFESTYLE; if (!dim || !aiReady() || !state.render) return;
-    const model = pickModel('PANEL', modelOverride);
-    dim.status = `Panel face (${model}) starting…`; renderCard('DIM');
+    const model = pickModel('MATERIAL', modelOverride), render = state.render;
+    const say = (t) => { for (const k of ['DIM', 'LIFESTYLE']) if (state.outputs[k]) { state.outputs[k].status = t; renderCard(k); } };
+    say(`Material (${model}) starting…`);
+    const photo = { blob: state.refFile || state.outputs.PR.code.blob, name: (state.refFile && state.refFile.name) || 'reference.jpg', label: 'INPUT 2 – REAL VENDOR PHOTO' };
     try {
       const blob = await PanelAI.runJob({
-        prompt: PanelAI.getPrompt('PANEL', promptVars()), model, size: $('o-size').value, title: `PanelPDP — ${dims().sku} — PANEL FACE`,
-        images: [{ blob: chosen('PR').blob, name: 'pr.jpg', label: 'Primary Product Reference' }],
-      }, (p) => { dim.status = `Panel face (${model}): ${p}`; renderCard('DIM'); });
-      if (state.outputs.DIM !== dim) return;
-      const face = PDP.cropToProduct(await blobToCanvas(blob));
-      state.aiPanel = { canvas: face, blob: await toBlob(face, 0.95) };
-      const { d, o, seed } = state.render;
-      URL.revokeObjectURL(dim.code.url);
-      dim.code = await version(PDP.renderDim(face, null, TEMPLATES.bedroom, d, 'blend', seed, FACE_STRETCH));
-      if (life) { URL.revokeObjectURL(life.code.url); life.code = await version(PDP.renderLifestyle(face, TEMPLATES.living, d, 'blend', seed, FACE_STRETCH)); renderCard('LIFESTYLE'); }
-      dim.status = `Panel face ready (${model}) — used for the drawing and both rooms`;
+        prompt: PanelAI.getPrompt('MATERIAL', promptVars()), model, size: $('o-size').value, title: `PanelPDP — ${dims().sku} — MATERIAL`,
+        images: [{ blob: chosen('PR').blob, name: 'pr.jpg', label: 'INPUT 1 – PRODUCT (clean render)' }, photo],
+      }, (p) => say(`Material (${model}): ${p}`));
+      if (state.render !== render) return; // new images were started meanwhile
+      let mc = await blobToCanvas(blob), note = '';
+      const m = PDP.measureFlutes(mc); // the AI still drew stripes? take them out
+      if (m && m.confidence > 0.35 && m.count > 2) { mc = PDP.flattenFlutes(mc, mc.width / m.count); note = ' · stripes removed'; }
+      const a = PDP.averageColour(mc), b = PDP.averageColour(render.photoMat.canvas), dc = Math.round(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+      state.material = { canvas: mc, mm: MATERIAL_MM, model };
+      await rerenderRooms(`Lit by code at true scale · AI material (${model})${note}` + (dc > 30 ? ` · colour differs from the photo (Δ${dc}) — check, or New material` : ` · colour ok (Δ${dc})`));
     } catch (err) {
-      dim.status = `Panel face failed: ${err.message}`;
-      const pr = state.outputs.PR;
-      if (pr && pr.ai) { // fall back to the face of the AI PR image (without its top and the cut edge)
-        const prod = PDP.cropToProduct(pr.ai.canvas), t = Math.round(prod.height * 0.06), b = Math.round(prod.height * 0.12);
-        const face = PDP.canvas(prod.width, prod.height - t - b); face.getContext('2d').drawImage(prod, 0, t, prod.width, face.height, 0, 0, prod.width, face.height);
-        state.aiPanel = { canvas: face, blob: await toBlob(face, 0.95) };
-        const { d, seed } = state.render;
-        URL.revokeObjectURL(dim.code.url); dim.code = await version(PDP.renderDim(face, null, TEMPLATES.bedroom, d, 'blend', seed, FACE_STRETCH));
-        if (life) { URL.revokeObjectURL(life.code.url); life.code = await version(PDP.renderLifestyle(face, TEMPLATES.living, d, 'blend', seed, FACE_STRETCH)); renderCard('LIFESTYLE'); }
-        dim.status += ' — used the face of the AI PR instead';
-      } else dim.status += ' — the photo texture is used';
+      if (state.render !== render) return;
+      say(`AI material failed: ${err.message} — material from the photo is used`);
     }
-    renderCard('DIM');
   }
 
   async function runAI(key, modelOverride) {
     const o = state.outputs[key]; if (!o || o.busy || !aiReady()) return;
-    const model = pickModel(($('o-rooms').value === 'polish' && (key === 'DIM' || key === 'LIFESTYLE')) ? key + '_POLISH' : key, modelOverride);
+    const model = pickModel(key, modelOverride);
     const pr = state.outputs.PR.code.blob;
     const photo = { blob: state.refFile || pr, name: (state.refFile && state.refFile.name) || 'reference.jpg', label: 'Primary Reference Image (the real wall-panel sample)' };
     let images, promptKey = key;
     if (key === 'PR' || key === 'HERO') images = [photo];
-    else if ($('o-rooms').value === 'polish' && (key === 'DIM' || key === 'LIFESTYLE')) {
-      if (!state.aiPanel) await runPanel();
-      promptKey = key + '_POLISH';
-      images = [{ blob: state.outputs[key].code.blob, name: key.toLowerCase() + '-true-scale.jpg', label: 'IMAGE 1 – TRUE-SCALE LAYOUT TO RETOUCH' },
-        { blob: chosen('PR').blob, name: 'pr.jpg', label: 'IMAGE 2 – PRODUCT (material reference)' }];
-    } else if (key === 'DIM') {
-      if (!state.aiPanel) await runPanel();
+    else if (key === 'DIM') {
       images = [{ blob: chosen('PR').blob, name: 'pr.jpg', label: 'REFERENCE 1 = PRODUCT DESIGN (the wall panel)' },
         { blob: await roomReference(key, o), name: 'bedroom-template.jpg', label: 'REFERENCE 2 = ROOM + LAYOUT TEMPLATE' },
         photo && { ...photo, label: 'REFERENCE 3 = MATERIALS + TEXTURE SAMPLE (the real panel sample)' }];
@@ -574,7 +582,7 @@
     promptKey = k; $('prompt-text').value = PanelAI.getPrompt(k);
     document.querySelectorAll('#prompt-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
   }
-  $('prompt-tabs').innerHTML = ['HERO', 'PR', 'PANEL', 'DIM_POLISH', 'LIFESTYLE_POLISH', 'DIM', 'LIFESTYLE'].map((k) => `<button type="button" data-k="${k}">${({ PANEL: 'PANEL FACE', DIM_POLISH: 'DIM POLISH', LIFESTYLE_POLISH: 'LIFESTYLE POLISH', DIM: 'DIM (AI room)', LIFESTYLE: 'LIFESTYLE (AI room)' })[k] || k}</button>`).join('');
+  $('prompt-tabs').innerHTML = ['HERO', 'PR', 'MATERIAL', 'DIM', 'LIFESTYLE'].map((k) => `<button type="button" data-k="${k}">${({ DIM: 'DIM (AI room)', LIFESTYLE: 'LIFESTYLE (AI room)' })[k] || k}</button>`).join('');
   document.querySelectorAll('#prompt-tabs button').forEach((b) => b.addEventListener('click', () => { PanelAI.setPrompt(promptKey, $('prompt-text').value); showPrompt(b.dataset.k); }));
   $('btn-prompts').addEventListener('click', () => { showPrompt(promptKey); openModal('modal-prompts'); });
   $('btn-prompt-save').addEventListener('click', () => { PanelAI.setPrompt(promptKey, $('prompt-text').value); $('modal-prompts').hidden = true; });

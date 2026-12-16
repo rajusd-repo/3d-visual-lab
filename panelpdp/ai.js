@@ -1,5 +1,7 @@
 /* PanelPDP — Answerly (AI) step. Talks only to the local PanelPDP helper on port 5186,
  * which keeps the Answerly token. Exposes window.PanelAI.
+ * v0.4 (2026-12-16): PANEL face and POLISH prompts replaced by MATERIAL (flat material sheet, no geometry);
+ *   rooms are lit by code because AI cannot keep the true flute size.
  * v0.3 (2026-12-16): AI polish prompts for the true-scale rooms; panel face removes vendor glare.
  * v0.3 (2026-12-16): sections count removed — panels repeat by their true width only.
  * v0.3 (2026-12-11): DIM = rajusd's 'Final 4' prompt with counts; PANEL = square seamless face section.
@@ -132,54 +134,31 @@ Only convert the uploaded reference into a clean, professional, photorealistic w
 
     // Panel face (based on rajusd's full-panel prompt): AI renders a square, edge-to-edge, seamless section of the
     // panel face; PanelPDP repeats it to the sheet's height (Answerly only returns square images). Input: PR.
-    PANEL: `# UNIVERSAL GPT SUNBURST PROMPT – STRAIGHT-ON PANEL FACE (SEAMLESS VERTICAL SECTION)
+    MATERIAL: `# FLAT MATERIAL SHEET OF THE WALL PANEL — NO GEOMETRY
 
-## 1. PRIMARY REFERENCE – PRODUCT DESIGN LOCK
+INPUT 1 is the wall panel product (clean render). INPUT 2 is the real vendor photo of the same panel.
 
-Use the single uploaded Primary Reference Image as the ONLY source for the product design.
+## TASK
+Create ONE square image that is completely filled, edge to edge, with the panel's SURFACE MATERIAL only, as if the decorative surface (laminate, veneer, foil, stone or paint) was peeled off and laid perfectly flat.
 
-Carefully analyze and preserve:
+## WHAT TO KEEP — exact match to the references
+- The same base colour, tone and colour variation.
+- The same grain, veins or pattern: same character, density, contrast and size.
+- The same finish (matte, satin or gloss) shown only as colour — no reflections.
+- Grain / veins run VERTICALLY, top to bottom, as on the installed panel.
 
-- Original product geometry and construction
-- Exact material and surface finish
-- Original colour and colour variations
-- Surface texture, grain and patterns
-- Raised sections and recessed grooves
-- Original louver arrangement and spacing
-- Edge details and structural divisions
-- All visible design characteristics
+## SCALE
+The square shows {{MATERIAL_MM}} × {{MATERIAL_MM}} mm of material. The panel is {{WIDTH}} mm wide, so one panel width covers {{WIDTH}}/{{MATERIAL_MM}} of the image width. Keep the grain at this real size.
 
-Do not introduce unrelated materials, colours or decorative details.
+## STRICTLY NO GEOMETRY
+- NO flutes, ribs, grooves, ridges, scallops, joints or panel edges.
+- NO shadows, shading bands, highlights, glare, reflections or white streaks (the vendor photo's white lines are studio glare — leave them out).
+- NO vignette, no background, no border, no text, no logo.
+- Even, neutral, flat lighting across the whole square.
+- Seamless: the left edge continues into the right edge and the top into the bottom.
 
-## 2. REQUIRED VIEW – PANEL FACE FILLING THE WHOLE CANVAS
+OUTPUT: square 1:1, photorealistic flat material texture only.`,
 
-Render the FRONT FACE of ONE wall panel, straight-on (orthographic, no perspective), filling the entire square canvas:
-
-1. The panel's LEFT edge lies exactly on the left image edge and its RIGHT edge exactly on the right image edge. The full panel width ({{WIDTH}} mm) spans the full image width.
-2. All raised sections and every groove across the panel width are visible, in the same order, widths and spacing as the reference.
-3. The panel is vertical and continues beyond the top and bottom of the image: show a section exactly as tall as the panel is wide ({{WIDTH}} mm × {{WIDTH}} mm). No top or bottom end is visible.
-4. Raised profiles and grooves run perfectly straight and vertical from the top edge to the bottom edge of the image.
-5. The section must be SEAMLESS vertically: the top edge and the bottom edge must match so the image can be repeated end-to-end without a visible join.
-6. Realistic 3D depth: soft shadows inside the grooves, highlights on ridge edges, soft neutral studio light from the top-left.
-
-Remove photographic glare, white reflection streaks and camera highlights that are in the reference photo: show the true material colour, lit evenly.
-Do not show any background, wall, floor or white margin around the panel.
-Do not rotate the photograph, do not stretch it, do not make a flat 2D graphic.
-
-## 3. MATERIAL AND FINISH ACCURACY
-
-Maintain the exact material character visible in the Primary Reference Image: original colour, surface texture, grain and pattern, matte/satin/glossy appearance, natural reflections, realistic edge highlights.
-Do not change the material type or finish. Do not introduce wood grain, marble patterns, metallic accents or other finishes unless they already exist in the Primary Reference Image. Grain and patterns keep their real scale and run lengthwise as on the real product.
-
-## 4. DO NOT INCLUDE
-
-Rooms, furniture, dimension arrows, labels, logos, watermarks, extra panels, perspective views, panel ends, background.
-
-## FINAL MASTER INSTRUCTION
-
-ONE straight-on, edge-to-edge, seamless vertical section of the exact panel from the Primary Reference Image, {{WIDTH}} mm wide and {{WIDTH}} mm tall, filling the whole square canvas, with all sections visible and realistic 3D depth.`,
-
-    // DIM: rajusd's "Dimension New Prompt Final 4"; variables filled in by PanelPDP. Inputs: PR, bedroom template, vendor photo.
     DIM: `# WALL PANEL LIFESTYLE RENDER + DIMENSION VIEW
 
 ## VARIABLES (filled in by PanelPDP from the sheet and the sample)
@@ -471,60 +450,13 @@ Maintain the same manufactured product scale, slat proportions, groove spacing, 
 
 The final output must be immediately recognizable as Image 1, with the sole visible design change being the exact louver product replacement.`,
 
-    // AI polish of the true-scale rooms (v0.3, 2026-12-16): only realism, geometry locked. Inputs: code room, PR.
-    DIM_POLISH: `# PHOTO RETOUCH OF A TRUE-SCALE WALL PANEL RENDER — KEEP THE GEOMETRY
-
-INPUT IMAGE 1 is the final layout of the bedroom. The wall panels in it are ALREADY installed at their exact real size: every panel, flute, groove and panel joint is in the correct place. It looks too flat and too repetitive.
-INPUT IMAGE 2 is the product (wall panel) for material reference only.
-
-## TASK
-Retouch IMAGE 1 so the panelled wall looks like a real interior photograph:
-- Give every flute real 3D depth: soft shadow inside each groove, highlight along each ridge, lit by the warm pendant lamp and the soft room light.
-- Remove the visible repetition: let the wood grain, veining or texture vary naturally from panel to panel and along the height, with the same colour, finish and material character as IMAGE 2. No glare streaks.
-- Integrate the wall with the room: soft contact shadows behind and around the headboard, bed, bedding, pillows, nightstand, books, bowl, glass carafe and pendant lamp with its cord; consistent light falloff.
-
-## STRICT GEOMETRY LOCK (highest priority)
-- Keep the number, width, spacing and position of EVERY flute, groove and panel joint exactly as in IMAGE 1. Work on top of the existing pattern, pixel-aligned.
-- Do not enlarge, widen, merge, remove or add flutes or panels. Do not change the rhythm.
-- Do not change the panel colour to something other than IMAGE 2.
-
-## STRICT ROOM LOCK
-- Do not change anything that is not the panelled wall: the headboard, bed, bedding, pillows, nightstand, books, bowl, glass carafe and pendant lamp with its cord, floor, ceiling, light fixtures, camera, crop and framing stay identical.
-- Keep the right-hand white area, the panel drawing, arrows and text exactly as they are.
-- No text, logos or watermarks.
-
-OUTPUT: the same image, square 1:1, photorealistic, with only the wall's realism improved.`,
-
-    LIFESTYLE_POLISH: `# PHOTO RETOUCH OF A TRUE-SCALE WALL PANEL RENDER — KEEP THE GEOMETRY
-
-INPUT IMAGE 1 is the final layout of the living room. The wall panels in it are ALREADY installed at their exact real size: every panel, flute, groove and panel joint is in the correct place. It looks too flat and too repetitive.
-INPUT IMAGE 2 is the product (wall panel) for material reference only.
-
-## TASK
-Retouch IMAGE 1 so the panelled wall looks like a real interior photograph:
-- Give every flute real 3D depth: soft shadow inside each groove, highlight along each ridge, lit by the window light, the ceiling cove light and the floor lamp.
-- Remove the visible repetition: let the wood grain, veining or texture vary naturally from panel to panel and along the height, with the same colour, finish and material character as IMAGE 2. No glare streaks.
-- Integrate the wall with the room: soft contact shadows behind and around the TV, floating console, books, vase, candle, sofa, cushions, coffee table, rug and floor lamp; consistent light falloff.
-
-## STRICT GEOMETRY LOCK (highest priority)
-- Keep the number, width, spacing and position of EVERY flute, groove and panel joint exactly as in IMAGE 1. Work on top of the existing pattern, pixel-aligned.
-- Do not enlarge, widen, merge, remove or add flutes or panels. Do not change the rhythm.
-- Do not change the panel colour to something other than IMAGE 2.
-
-## STRICT ROOM LOCK
-- Do not change anything that is not the panelled wall: the TV, floating console, books, vase, candle, sofa, cushions, coffee table, rug and floor lamp, floor, ceiling, light fixtures, camera, crop and framing stay identical.
-- No text, logos or watermarks.
-
-OUTPUT: the same image, square 1:1, photorealistic, with only the wall's realism improved.`,
   };
 
   // Recommended model per image (used when that model is in the list).
   const RECOMMENDED = {
     PR: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
     HERO: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
-    DIM_POLISH: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
-    LIFESTYLE_POLISH: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
-    PANEL: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
+    MATERIAL: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
     DIM: ['gemini-3-pro-image', 'openai/gpt-image-2.5-sunburst', 'gemini-3.1-flash-image'],
     LIFESTYLE: ['openai/gpt-image-2.5-sunburst', 'gemini-3-pro-image', 'gemini-3.1-flash-image'],
   };

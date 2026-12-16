@@ -1,6 +1,8 @@
 /* PanelPDP — image functions (no UI). Exposes window.PDP.
  * v0.1 (2026-12-11): first version — straighten, colour fix, cut-out, texture tiling,
  * PR / HERO / DIM / LIFESTYLE renderers. Everything runs in the browser; nothing is uploaded.
+ * v0.4 (2026-12-16): walls are LIT by code — flat material + flute shape (count, profile, depth) +
+ *   room light; DIM gets a zoom circle with the profile. measureFlutes / flattenFlutes added.
  */
 (function () {
   'use strict';
@@ -320,36 +322,129 @@
   function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
   function hashStr(t) { let h = 2166136261; for (const ch of String(t)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
 
-  /* ---------- Room templates ---------- */
-  // tpl = { base, mask, shade (Image), pxPerMm, floorY, width, height }
-  PDP.renderWall = function (tile, tpl, widthMm, mode, seedText, stretch) {
-    const W = tpl.width, H = tpl.height;
-    const rand = rng(hashStr(seedText || 'x'));
-    // Lay panels side by side on a flat wall (canvas `flat`, px per mm = s, floor at y = floorPx).
-    function layPanels(flatW, flatH, s, floorPx, randomStart) {
-      const cw = widthMm * s, th = tile.height * (cw / tile.width) * (stretch || 1);
-      const col = PDP.column(tile, Math.max(2, Math.round(cw)), Math.ceil(floorPx + th * 2 + 4), mode, stretch);
-      const flat = canvas(flatW, flatH), fx = ctx2d(flat);
-      fx.imageSmoothingQuality = 'high';
-      const start = randomStart ? -rand() * cw : 0;
-      for (let i = 0; start + i * cw < flatW; i++) {
-        const xa = Math.round(start + i * cw), xb = Math.round(start + (i + 1) * cw);
-        const off = Math.round(rand() * th * 2); // different vertical start per panel → less visible repetition
-        fx.drawImage(col, 0, off, col.width, floorPx, xa, 0, xb - xa, floorPx);
-        // small tone difference per panel (±4%), like real boards from different batches
-        const tone = (rand() - 0.5) * 0.08;
-        fx.save(); fx.globalCompositeOperation = tone > 0 ? 'lighter' : 'multiply';
-        fx.fillStyle = tone > 0 ? `rgba(255,255,255,${tone * 0.6})` : `rgba(${Math.round(255 * (1 + tone))},${Math.round(255 * (1 + tone))},${Math.round(255 * (1 + tone))},1)`;
-        fx.fillRect(xa, 0, xb - xa, floorPx); fx.restore();
-      }
-      return flat;
+  /* ---------- Lit panels (v0.4): material + flute shape + light, all by code ---------- */
+  // Why: image AI cannot keep 12 px flutes at true scale (it redraws them 3–10× too wide), so the
+  // panel's SHAPE is made here from numbers (flutes per panel, profile, depth) and lit like a 3D
+  // surface; AI only supplies the flat MATERIAL (colour + grain), which has no geometry to get wrong.
+
+  // How many flutes one panel has, measured from the straightened sample (column-brightness repeat).
+  PDP.measureFlutes = function (tile) {
+    const w = tile.width, h = tile.height; if (w < 24 || h < 8) return null;
+    const d = ctx2d(tile).getImageData(0, 0, w, h).data, p = new Float64Array(w);
+    for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let y = Math.floor(h * 0.1); y < h * 0.9; y++) { const o = (y * w + x) * 4; s += d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11; n++; } p[x] = n ? s / n : 0; }
+    const r = Math.max(3, Math.floor(w / 6)), hp = new Float64Array(w);
+    for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { s += p[Math.min(w - 1, Math.max(0, x + k))]; n++; } hp[x] = p[x] - s / n; }
+    let m = 0; for (let x = 0; x < w; x++) m += hp[x]; m /= w; for (let x = 0; x < w; x++) hp[x] -= m;
+    const ac = (l) => { let s = 0; for (let x = 0; x + l < w; x++) s += hp[x] * hp[x + l]; return s / (w - l); };
+    const a0 = ac(0) || 1, A = []; for (let l = 0; l <= w / 2 + 1; l++) A.push(ac(l) / a0);
+    const peaks = []; for (let l = 3; l < A.length - 1; l++) if (A[l] > A[l - 1] && A[l] >= A[l + 1] && A[l] > 0.1) peaks.push(l);
+    if (!peaks.length) return null;
+    const best = Math.max(...peaks.map((l) => A[l])), first = peaks.find((l) => A[l] >= 0.6 * best);
+    return { count: Math.max(1, Math.round(w / first)), confidence: Math.round(A[first] * 100) / 100 };
+  };
+
+  // Turn a photo of the fluted face into flat material: remove the column-to-column brightness that
+  // the flutes and the studio glare make (only at flute-sized scales, so broad grain stays).
+  PDP.flattenFlutes = function (src, periodPx) {
+    const w = src.width, h = src.height, c = canvas(w, h), cx = ctx2d(c); cx.drawImage(src, 0, 0);
+    const id = cx.getImageData(0, 0, w, h), d = id.data, col = new Float64Array(w);
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = 0; y < h; y++) { const o = (y * w + x) * 4; s += d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11; } col[x] = s / h || 1; }
+    const r = Math.max(3, Math.round((periodPx || w / 4) * 1.5));
+    for (let x = 0; x < w; x++) {
+      let s = 0, n = 0; for (let k = -r; k <= r; k++) { const i = x + k; if (i >= 0 && i < w) { s += col[i]; n++; } }
+      const g = Math.min(1.6, Math.max(0.6, (s / n) / col[x]));
+      for (let y = 0; y < h; y++) { const o = (y * w + x) * 4; d[o] *= g; d[o + 1] *= g; d[o + 2] *= g; d[o + 3] = 255; }
     }
+    cx.putImageData(id, 0, 0); return c;
+  };
+
+  // Cross-section of one flute of width c (mm), front depth d (mm). Returns [z, slope dz/dx, zmax].
+  function fluteZ(shape, x, c, d) {
+    if (shape === 'round' || shape === 'cove') {
+      const s = Math.max(0.2, Math.min(d, c * 0.5 - 0.05)), R = (c * c / 4 + s * s) / (2 * s), u = x - c / 2;
+      const q = Math.sqrt(Math.max(1e-6, R * R - u * u)); let z = q - (R - s), sl = -u / q;
+      if (shape === 'cove') { z = s - z; sl = -sl; }
+      return [Math.max(0, z), sl, s];
+    }
+    if (shape === 'halfround') { const g = c * 0.16; if (x < g / 2 || x > c - g / 2) return [0, 0, d]; return fluteZ('round', x - g / 2, c - g, d); }
+    const a = Math.min(x, c - x), side = x < c / 2 ? 1 : -1; // distance from the groove (grooves sit on the flute edges)
+    if (shape === 'slat') { const g = Math.max(1.2, c * 0.16), b = 0.6; if (a < g / 2) return [0, 0, d]; if (a < g / 2 + b) return [d * (a - g / 2) / b, side * d / b, d]; return [d, 0, d]; }
+    if (shape === 'vgroove') { const g = Math.max(1.5, c * 0.14); if (a < g / 2) return [d * a / (g / 2), side * d / (g / 2), d]; return [d, 0, d]; }
+    return [d, 0, d]; // flat
+  }
+
+  // Light for each wall column: unit vector [x, z] pointing from the wall to the light.
+  function lightFor(cfg, pxPerMm) {
+    const f = (cfg && cfg.fill) || [-0.35, 0.94], lamp = cfg && cfg.lamp;
+    return (xpx) => {
+      let lx = f[0], lz = f[1];
+      if (lamp) { const dx = lamp.xMm - xpx / pxPerMm, n = Math.hypot(dx, lamp.distMm); lx = lx * (1 - lamp.weight) + dx / n * lamp.weight; lz = lz * (1 - lamp.weight) + lamp.distMm / n * lamp.weight; }
+      const n = Math.hypot(lx, lz); return [lx / n, lz / n];
+    };
+  }
+
+  // Brightness multiplier S and added highlight P for every column (8 sub-samples per pixel = no stair-steps).
+  function shadeColumns(n, startPx, s, look, lightAt) {
+    const S = new Float32Array(n), P = new Float32Array(n), SUB = 8;
+    const W = look.widthMm, N = look.flutes > 0 ? look.flutes : 0, c = N ? W / N : W, d = look.depthMm, joint = 0.9;
+    const amb = 0.42, ao = 0.38, ks = 0.10, shin = 26;
+    for (let x = 0; x < n; x++) {
+      const [lx, lz] = lightAt(x + 0.5); const hl = Math.hypot(lx, lz + 1), hx = lx / hl, hz = (lz + 1) / hl, flatSpec = Math.pow(hz, shin);
+      let ss = 0, pp = 0;
+      for (let k = 0; k < SUB; k++) {
+        const mm = (x + (k + 0.5) / SUB - startPx) / s, up = ((mm % W) + W) % W;
+        if (up < joint / 2 || up > W - joint / 2) { ss += 0.32; continue; } // panel joint
+        const [z, sl, zmax] = N ? fluteZ(look.shape, up - Math.floor(up / c) * c, c, d) : [d, 0, d];
+        const len = Math.sqrt(1 + sl * sl), nl = (-sl * lx + lz) / len, nh = (-sl * hx + hz) / len;
+        const occl = zmax > 0 ? 1 - ao * Math.pow(1 - z / zmax, 1.4) : 1;
+        ss += (amb + (1 - amb) * Math.max(0, nl) / lz) * occl;
+        pp += ks * Math.max(0, Math.pow(Math.max(0, nh), shin) - flatSpec) * occl;
+      }
+      S[x] = ss / SUB; P[x] = pp / SUB;
+    }
+    return { S, P };
+  }
+
+  // Flat wall (flatW x flatH px at s px/mm): panels every widthMm, each cut from a different part of the material.
+  function litWall(look, flatW, flatH, s, startPx, lightAt, rand) {
+    const c = canvas(flatW, flatH), cx = ctx2d(c); cx.imageSmoothingQuality = 'high';
+    const m = look.mat, mpx = m.width / look.matMm, pw = look.widthMm * s;
+    const cropW = Math.min(m.width, look.widthMm * mpx), tileH = Math.max(4, m.height / mpx * s * (look.stretch || 1));
+    const tones = [];
+    for (let i = 0; startPx + i * pw < flatW; i++) {
+      const xa = startPx + i * pw, sx = rand() * (m.width - cropW), flip = rand() < 0.5, off = rand() * tileH * 2;
+      cx.save(); cx.beginPath(); cx.rect(Math.floor(xa), 0, Math.ceil(pw) + 1, flatH); cx.clip();
+      for (let y = -off, j = 0; y < flatH; y += tileH, j++) {
+        if (y + tileH < 0) continue;
+        cx.save(); cx.translate(xa + (flip ? pw : 0), y + (j % 2 ? tileH : 0)); cx.scale(flip ? -1 : 1, j % 2 ? -1 : 1);
+        cx.drawImage(m, sx, 0, cropW, m.height, 0, 0, pw, tileH); cx.restore();
+      }
+      cx.restore();
+      tones.push(1 + (rand() - 0.5) * 0.08); // ±4% per board, like real batches
+    }
+    const { S, P } = shadeColumns(flatW, startPx, s, look, lightAt);
+    const mul = new Float32Array(flatW), add = new Float32Array(flatW);
+    for (let x = 0; x < flatW; x++) { const t = tones[Math.min(tones.length - 1, Math.max(0, Math.floor((x + 0.5 - startPx) / pw)))] || 1; mul[x] = S[x] * t; add[x] = P[x] * 255; }
+    const id = cx.getImageData(0, 0, flatW, flatH), dd = id.data;
+    for (let y = 0; y < flatH; y++) for (let x = 0, o = y * flatW * 4; x < flatW; x++, o += 4) {
+      dd[o] = dd[o] * mul[x] + add[x]; dd[o + 1] = dd[o + 1] * mul[x] + add[x]; dd[o + 2] = dd[o + 2] * mul[x] + add[x] * 0.97; dd[o + 3] = 255;
+    }
+    cx.putImageData(id, 0, 0);
+    return c;
+  }
+
+  /* ---------- Room templates ---------- */
+  // tpl = { base, mask, shade (Image), pxPerMm, floorY, width, height, light, plane? }
+  // look = { mat (canvas), matMm (mm the material image is wide), stretch, widthMm, flutes, shape, depthMm, seed }
+  PDP.renderWall = function (look, tpl) {
+    const W = tpl.width, H = tpl.height;
+    const rand = rng(hashStr(look.seed || 'x'));
     let wall;
     if (tpl.plane) {
       // Angled wall: build it flat in millimetres, then project it into the photo (perspective).
       const p = tpl.plane, s = p.pxPerMm;
       const Umm = Math.max(...p.mm.map((q) => q[0])), Hmm = Math.max(...p.mm.map((q) => q[1]));
-      const flat = layPanels(Math.ceil(Umm * s) + 2, Math.ceil(Hmm * s) + 2, s, Math.ceil(Hmm * s) + 2, false);
+      const flat = litWall(look, Math.ceil(Umm * s) + 2, Math.ceil(Hmm * s) + 2, s, 0, lightFor(tpl.light, s), rand);
       const src = ctx2d(flat).getImageData(0, 0, flat.width, flat.height);
       wall = canvas(W, H);
       const dst = ctx2d(wall).createImageData(W, H);
@@ -357,9 +452,8 @@
       warpInto(src, dst, homography(imgPts, flatPts));
       ctx2d(wall).putImageData(dst, 0, 0);
     } else {
-      wall = layPanels(W, H, tpl.pxPerMm, tpl.floorY, true);
+      wall = litWall(look, W, H, tpl.pxPerMm, -rand() * look.widthMm * tpl.pxPerMm, lightFor(tpl.light, tpl.pxPerMm), rand);
     }
-    const wx = ctx2d(wall);
     // Composite: out = base*(1-a) + panel*light*a
     const read = (im) => { const c = canvas(W, H); ctx2d(c).drawImage(im, 0, 0, W, H); return ctx2d(c).getImageData(0, 0, W, H).data; };
     const B = read(tpl.base), M = read(tpl.mask), S = read(tpl.shade);
@@ -467,47 +561,59 @@
     cx.closePath(); cx.fill();
   }
 
-  // DIM: bedroom on the left, one full panel with dimensions on the right.
-  // panelImg (optional): AI-made full-height panel; drawn at the true width:height size instead of the tiled photo.
-  PDP.renderDim = function (tile, cap, tpl, dims, mode, seedText, stretch, panelImg) {
+  // DIM: bedroom on the left; on the right one full panel at its TRUE width : height ratio with
+  // code-drawn dimensions, plus a zoom circle that shows the real flute shape (too fine to see at full size).
+  PDP.renderDim = function (look, tpl, dims) {
     const c = canvas(OUT, OUT), cx = ctx2d(c);
     cx.fillStyle = '#fff'; cx.fillRect(0, 0, OUT, OUT);
-    const room = PDP.renderWall(tile, tpl, dims.width, mode, seedText, stretch);
-    cx.drawImage(room, 0, 0);
-    // Panel drawing at its TRUE width : height ratio, as large as the space allows.
+    cx.drawImage(PDP.renderWall(look, tpl), 0, 0);
     const font = (px) => `500 ${px}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
     const W = Math.max(1, dims.width), Hmm = Math.max(1, dims.height);
-    const areaL = tpl.width + 150, areaR = OUT - 50;     // room for the height arrow + label on the left
-    const areaT = 150, areaB = 1735;                      // room for the width label on top, depth text below
+    const ZR = 96;                                        // zoom circle radius
+    const areaL = tpl.width + 150, areaR = OUT - 50 - 2 * ZR - 40;
+    const areaT = 150, areaB = 1735;
     const s = Math.min((areaB - areaT) / Hmm, (areaR - areaL) / W);   // px per mm, same both ways
     const pw = Math.max(6, Math.round(W * s)), ph = Math.max(6, Math.round(Hmm * s));
     const midX = (areaL + areaR) / 2;
     const x0 = Math.round(midX - pw / 2), x1 = x0 + pw;
     const top = Math.round((areaT + areaB) / 2 - ph / 2), bottom = top + ph;
-    let capH = 0;
-    cx.imageSmoothingQuality = 'high';
-    if (panelImg) {
-      cx.drawImage(panelImg, x0, top, pw, ph);
-    } else {
-      if (cap) capH = Math.min(Math.round(cap.height * pw / cap.width), Math.round(ph * 0.25));
-      const body = PDP.column(tile, pw, Math.max(1, ph - capH), mode, stretch);
-      if (cap) cx.drawImage(cap, x0, top, pw, capH);
-      cx.drawImage(body, x0, top + capH);
+    const front = lightFor({ fill: [-0.4, 0.92] }, s), rand = rng(hashStr((look.seed || 'x') + 'dim'));
+    cx.drawImage(litWall(look, pw, ph, s, 0, front, rand), x0, top);
+    cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + 0.75, pw - 1.5, ph - 1.5);
+    // zoom circle: about three flutes across, with the cut edge (profile) along its bottom
+    const N = look.flutes > 0 ? look.flutes : 0, fw = N ? W / N : W;
+    const spanMm = Math.min(W, Math.max(fw * 3, 24)), zs = 2 * ZR / spanMm;
+    const zx = OUT - 50 - ZR, zy = Math.round((top + bottom) / 2);
+    const patch = canvas(2 * ZR, 2 * ZR), px = ctx2d(patch);
+    const startPx = -((W - spanMm) / 2) * zs;           // centre of the panel
+    px.drawImage(litWall(look, 2 * ZR, 2 * ZR, zs, startPx, front, rng(hashStr((look.seed || 'x') + 'zoom'))), 0, 0);
+    // profile band: panel thickness seen from just above the cut, top edge follows the flute shape
+    const T = Math.max(4, Math.min(dims.depth || 12, spanMm * 0.3)), base = 2 * ZR - 10, band = T * zs;
+    px.beginPath(); px.moveTo(0, 2 * ZR);
+    for (let x = 0; x <= 2 * ZR; x++) {
+      const mm = (x - startPx) / zs, up = ((mm % W) + W) % W;
+      const z = N ? fluteZ(look.shape, up - Math.floor(up / fw) * fw, fw, look.depthMm)[0] : look.depthMm;
+      px.lineTo(x, base - band + (look.depthMm - z) * zs * 0.55);
     }
-    // subtle edge so a light panel still reads on white
-    cx.strokeStyle = 'rgba(0,0,0,0.10)'; cx.lineWidth = 1.5; cx.strokeRect(x0 + 0.75, top + capH + 0.75, pw - 1.5, ph - capH - 1.5);
+    px.lineTo(2 * ZR, 2 * ZR); px.closePath();
+    px.fillStyle = look.edgeColour || '#cdbfa8'; px.fill();
+    px.strokeStyle = 'rgba(0,0,0,0.35)'; px.lineWidth = 1.5; px.stroke();
+    cx.save(); cx.beginPath(); cx.arc(zx, zy, ZR, 0, Math.PI * 2); cx.clip(); cx.drawImage(patch, zx - ZR, zy - ZR); cx.restore();
+    cx.strokeStyle = '#111'; cx.lineWidth = 3; cx.beginPath(); cx.arc(zx, zy, ZR, 0, Math.PI * 2); cx.stroke();
+    // leader: small ring on the panel → circle
+    const ly = zy, lr = Math.max(8, Math.min(22, pw * 0.3));
+    cx.lineWidth = 2.5; cx.beginPath(); cx.arc((x0 + x1) / 2, ly, lr, 0, Math.PI * 2); cx.stroke();
+    cx.beginPath(); cx.moveTo((x0 + x1) / 2 + lr, ly); cx.lineTo(zx - ZR, ly); cx.stroke();
     // dimension lines
     const ink = '#111';
     cx.strokeStyle = ink; cx.fillStyle = ink; cx.lineWidth = 4; cx.lineCap = 'butt';
     const ah = Math.min(11, pw / 5, ph / 5);
-    // width (above the panel)
     const yW = top - 50;
     cx.beginPath(); cx.moveTo(x0 + ah, yW); cx.lineTo(x1 - ah, yW); cx.stroke();
     arrowHead(cx, x0 + 2, yW, 'left', ah); arrowHead(cx, x1 - 2, yW, 'right', ah);
     cx.beginPath(); cx.moveTo(x0, yW - 22); cx.lineTo(x0, yW + 22); cx.moveTo(x1, yW - 22); cx.lineTo(x1, yW + 22); cx.stroke();
     cx.font = font(56); cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
     cx.fillText(`${fmt(dims.width)} mm`, midX, yW - 30);
-    // height (left of the panel)
     const xH = x0 - 62;
     cx.beginPath(); cx.moveTo(xH, top + ah); cx.lineTo(xH, bottom - ah); cx.stroke();
     arrowHead(cx, xH, top + 2, 'up', ah); arrowHead(cx, xH, bottom - 2, 'down', ah);
@@ -518,20 +624,18 @@
     if (cx.measureText(hText).width + 20 <= ph) {
       cx.save(); cx.translate(xH - 26, (top + bottom) / 2); cx.rotate(-Math.PI / 2);
       cx.textAlign = 'center'; cx.fillText(hText, 0, 0); cx.restore();
-    } else { // very short panel: write the height under its arrow instead
+    } else {
       cx.font = font(48); cx.textAlign = 'left'; cx.fillText(hText, xH - 24, bottom + 64);
     }
-    cx.font = font(56);
-    // depth
     cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = font(56);
-    cx.fillText(`Depth: ${fmt(dims.depth)} mm`, midX, Math.max(1885, bottom + 150));
+    cx.fillText(`Depth: ${fmt(dims.depth)} mm`, (areaL + OUT - 50) / 2, Math.max(1885, bottom + 150));
     return c;
   };
 
   function fmt(v) { const n = Number(v); return Number.isFinite(n) ? String(Math.round(n * 10) / 10) : String(v); }
 
-  PDP.renderLifestyle = function (tile, tpl, dims, mode, seedText, stretch) {
-    const room = PDP.renderWall(tile, tpl, dims.width, mode, seedText, stretch);
+  PDP.renderLifestyle = function (look, tpl) {
+    const room = PDP.renderWall(look, tpl);
     if (room.width === OUT && room.height === OUT) return room;
     const c = canvas(OUT, OUT); ctx2d(c).drawImage(room, 0, 0, OUT, OUT); return c;
   };
