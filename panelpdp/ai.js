@@ -16,7 +16,7 @@
   const PORT = 5186;
   const BASE = (location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port === String(PORT)
     ? '' : `http://127.0.0.1:${PORT}`;
-  const REQUIRED_SETUP_VERSION = '1.0.0';
+  const REQUIRED_SETUP_VERSION = '1.0.1'; // 1.0.1: Answerly's new ans_st_… tokens
   const SESSION_URL = 'https://answerly.livspace.com/api/auth/session';
   const WORKSPACE_ID = '00abf543-4fc6-4b57-b7c2-84c27d0cb14d';
   const LS_PROMPT = 'panelpdp.prompt3.'; // v0.3: rajusd's prompts; older saved prompts are not reused
@@ -514,7 +514,8 @@ The final output must be immediately recognizable as Image 1, with the sole visi
         const o = JSON.parse(text);
         const t = o.accessToken || o.access_token || (o.user && (o.user.accessToken || o.user.access_token))
           || (o.session && (o.session.accessToken || o.session.access_token)) || (o.data && (o.data.accessToken || o.data.access_token));
-        return t ? { token: String(t).trim() } : { error: 'No accessToken found in that text.' };
+        const exp = o.accessTokenExpiresAt || (o.session && o.session.accessTokenExpiresAt) || null;
+        return t ? { token: String(t).trim(), expiresAt: exp } : { error: 'No accessToken found in that text.' };
       } catch (_) { return { error: 'Could not read that text. Copy the whole session page.' }; }
     }
     return { token: text.replace(/^Bearer\s+/i, '').trim() };
@@ -522,7 +523,7 @@ The final output must be immediately recognizable as Image 1, with the sole visi
   async function saveToken(raw) {
     const t = extractToken(raw);
     if (t.error) throw new Error(t.error);
-    await json('/answerly/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: t.token, workspaceId: WORKSPACE_ID }) });
+    await json('/answerly/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: t.token, accessTokenExpiresAt: t.expiresAt || undefined, workspaceId: WORKSPACE_ID }) });
     return health();
   }
   async function clearToken() { await json('/answerly/token', { method: 'DELETE' }); return health(); }

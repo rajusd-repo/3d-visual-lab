@@ -66,7 +66,8 @@ let state = {
   workspaceId: DEFAULT_WORKSPACE,
   workspaceName: 'Catalog Visualization Team',
   workspaceKind: 'team',
-  savedAt: 0
+  savedAt: 0,
+  tokenExp: null // seconds; from the session JSON when the token is not a JWT
 };
 
 function loadTokenFile() {
@@ -79,6 +80,7 @@ function loadTokenFile() {
       state.workspaceName = raw.workspaceName || state.workspaceName;
       state.workspaceKind = raw.workspaceKind || state.workspaceKind;
       state.savedAt = raw.savedAt || Date.now();
+      state.tokenExp = Number(raw.tokenExp) > 0 ? Number(raw.tokenExp) : null;
     }
   } catch (_) {}
 }
@@ -93,7 +95,8 @@ function saveTokenFile() {
           workspaceId: state.workspaceId,
           workspaceName: state.workspaceName,
           workspaceKind: state.workspaceKind,
-          savedAt: state.savedAt
+          savedAt: state.savedAt,
+          tokenExp: state.tokenExp
         },
         null,
         2
@@ -159,7 +162,7 @@ function tokenStatus() {
       workspaceKind: ws.kind
     };
   }
-  const exp = decodeJwtExp(state.accessToken);
+  const exp = decodeJwtExp(state.accessToken) || state.tokenExp;
   if (!exp) {
     return {
       hasToken: true,
@@ -209,13 +212,24 @@ function applyWorkspace(ws, fallbackId) {
   if (!state.workspaceName) state.workspaceName = 'Catalog Visualization Team';
 }
 
-function setToken(accessToken, workspaceId) {
+// Seconds since 1970 from a number or date given in the session JSON (accessTokenExpiresAt); null if unknown.
+function toExpSeconds(v) {
+  if (v == null || v === '') return null;
+  let n = Number(v);
+  if (!Number.isFinite(n)) n = Date.parse(String(v)) / 1000;
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n); // milliseconds → seconds
+}
+
+function setToken(accessToken, workspaceId, expiresAt) {
   const token = String(accessToken || '').trim();
   if (!token) throw new Error('accessToken is required');
-  if (!/^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.test(token)) {
-    throw new Error('Not a JWT accessToken. Paste the /api/auth/session JSON (or the accessToken value), not the URL.');
+  // Answerly used JWTs (eyJ…); since 2026-12 it issues opaque session tokens (ans_st_…). Accept both.
+  const isJwt = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.test(token);
+  if (!isJwt && !/^[A-Za-z0-9._~+\/=-]{16,}$/.test(token)) {
+    throw new Error('That does not look like an Answerly accessToken. Paste the whole /api/auth/session page text (or the accessToken value), not the URL.');
   }
-  const exp = decodeJwtExp(token);
+  const exp = decodeJwtExp(token) || toExpSeconds(expiresAt);
   if (exp && exp <= Math.floor(Date.now() / 1000)) {
     throw new Error(
       'This accessToken is already expired (' + new Date(exp * 1000).toLocaleString() +
@@ -223,14 +237,15 @@ function setToken(accessToken, workspaceId) {
     );
   }
   state.accessToken = token;
+  state.tokenExp = isJwt ? null : exp;
   if (workspaceId) applyWorkspace(null, workspaceId);
   state.savedAt = Date.now();
   saveTokenFile();
   return tokenStatus();
 }
 
-async function setTokenAndResolveWorkspace(accessToken, workspaceId) {
-  const status = setToken(accessToken, workspaceId || DEFAULT_WORKSPACE);
+async function setTokenAndResolveWorkspace(accessToken, workspaceId, expiresAt) {
+  const status = setToken(accessToken, workspaceId || DEFAULT_WORKSPACE, expiresAt);
   try {
     const list = await listWorkspaces();
     const preferred = workspaceId
@@ -254,6 +269,7 @@ async function setTokenAndResolveWorkspace(accessToken, workspaceId) {
 
 function clearToken() {
   state.accessToken = null;
+  state.tokenExp = null;
   state.savedAt = 0;
   state.workspaceId = DEFAULT_WORKSPACE;
   state.workspaceName = 'Catalog Visualization Team';
@@ -619,7 +635,8 @@ async function fetchResultBytes(url) {
 // Setup (bridge) version. Follows the page version: 2.3 for a page release, 2.3.1 for a
 // small bridge-only change. Reported on /health so the page can warn when it is outdated.
 //   1.1.0 TrueScale: exact-origin CORS, token locked to current Windows user, own port 5185
-const SETUP_VERSION = '1.1.0';
+//   1.1.1 TrueScale (2026-12-24): accept Answerly's new opaque session tokens (ans_st_…), expiry from accessTokenExpiresAt
+const SETUP_VERSION = '1.1.1';
 
 module.exports = {
   SETUP_VERSION,
