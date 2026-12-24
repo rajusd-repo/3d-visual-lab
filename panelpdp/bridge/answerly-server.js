@@ -431,7 +431,8 @@ async function handle(req, res) {
       try {
         const token = await answerly.setTokenAndResolveWorkspace(
           body.accessToken || body.token,
-          body.workspaceId || cfg.answerlyWorkspaceId || answerly.DEFAULT_WORKSPACE
+          body.workspaceId || cfg.answerlyWorkspaceId || answerly.DEFAULT_WORKSPACE,
+          body.accessTokenExpiresAt || body.expiresAt
         );
         return sendJson(res, 200, { ok: true, token, workspace: answerly.workspaceInfo() });
       } catch (err) {
