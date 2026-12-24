@@ -42,7 +42,7 @@ tools/                      build scripts (e.g. build_truescale_zip.py)
 ## Tools
 | Tool | Folder | Port | Status |
 |---|---|---|---|
-| TrueScale | truescale/ | 5185 | v1.1 live. Based on Vinay Varghese's Human Scale Reference. |
+| TrueScale | truescale/ | 5185 | v1.1 live. Based on Vinay Varghese's Human Scale Reference. Mac starter: `Start TrueScale (Mac).command` (copies to ~/truescale, keeps token, finds node, opens http://127.0.0.1:5185/; the Connect bridge button is Windows-only). |
 | PanelPDP | panelpdp/ | 5186 | v0.4 beta: AI (Answerly via own helper, setup 1.0.0) makes PR + HERO from the vendor photo and a flat MATERIAL sheet (600 × 600 mm, no flutes). Walls + DIM drawing are LIT BY CODE (render.js litWall): panels every <width> mm, flute count measured from the photo (PDP.measureFlutes, editable), shape/depth from 'Panel shape', per-column 3D lighting from each template's `light` (bedroom pendant lamp, living window), different material crop + ±4% tone per panel. DIM: true width:height drawing + zoom circle with the profile; labels always by code. Why: image AI cannot keep ~12 px flutes at true scale (rajusd's tests: 3–10× too wide, even when given the true-scale picture to retouch). AI room redraw kept only as an experimental option (ridge check). Room templates in panelpdp/templates/ (rajusd's masks + light map; scale FIXED in panelpdp.js: bedroom 0.76 px/mm, living = perspective plane 3300 × 2750 mm — do not change without a new template). Mac starter: `Start PanelPDP (Mac).command` (zip keeps its +x bit; copies itself to ~/panelpdp, finds node, opens quick.html). Zip: tools/build_panelpdp_zip.py. |
 
 ## Planned

@@ -16,7 +16,7 @@ Based on *Human Scale Reference* by Vinay Varghese (`vinayvarghese-livspace/3d-p
   - On Windows, the saved token file is locked to the current user (`icacls`).
   - The port cleanup script only stops Node.js processes.
 
-**Install (each PC):** download `dist/truescale.zip`, extract it, and run `Setup TrueScale.bat`.
+**Install (each PC):** download `dist/truescale.zip`, extract it, and run `Setup TrueScale.bat`. **Mac:** paste in Terminal `curl -L -o /tmp/truescale.zip https://github.com/rajusd-repo/3d-visual-lab/raw/main/dist/truescale.zip && mkdir -p ~/truescale && unzip -oq /tmp/truescale.zip -d ~/truescale && bash ~/truescale/"Start TrueScale (Mac).command"` once; afterwards double-click `~/truescale/Start TrueScale (Mac).command` (keeps the token, finds Node.js, opens TrueScale on port 5185).
 
 ### PanelPDP (`panelpdp/`)
 
